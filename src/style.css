@@ -1,0 +1,252 @@
+:root {
+  --grass: #3d7a32;
+  --ink: #1d2a16;
+  --cream: #fff6dc;
+  --gold: #f0c43a;
+  --barn: #b4332a;
+  --panel: rgba(28, 42, 22, 0.78);
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  overscroll-behavior: none;
+  background: #2f6428;
+  color: var(--cream);
+  font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+#app {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#game {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: none;
+}
+
+#hud {
+  position: absolute;
+  top: calc(8px + var(--safe-top));
+  left: 8px;
+  right: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: none;
+  z-index: 5;
+}
+
+.hud-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.hud-actions {
+  pointer-events: auto;
+}
+
+.chip {
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background: var(--panel);
+  border: 1px solid rgba(255, 246, 220, 0.18);
+  border-radius: 999px;
+  padding: 6px 10px;
+  font-weight: 700;
+  font-size: 14px;
+  letter-spacing: 0.01em;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
+}
+
+.chip-ico {
+  color: var(--gold);
+}
+
+.icon-btn,
+.text-btn,
+.close-btn,
+.danger-btn,
+.buy-btn {
+  pointer-events: auto;
+  border: 0;
+  border-radius: 12px;
+  font: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.icon-btn {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 8px;
+  background: var(--panel);
+  color: var(--cream);
+  font-size: 13px;
+}
+
+.text-btn {
+  height: 40px;
+  padding: 0 12px;
+  background: #d9a441;
+  color: #2a1c08;
+}
+
+#hint {
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: calc(14px + var(--safe-bottom));
+  margin: 0;
+  text-align: center;
+  font-size: 13px;
+  color: rgba(255, 246, 220, 0.92);
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+  z-index: 4;
+  transition: opacity 0.6s ease;
+}
+
+#hint.hidden {
+  opacity: 0;
+}
+
+#joystick {
+  position: absolute;
+  width: 118px;
+  height: 118px;
+  margin-left: -59px;
+  margin-top: -59px;
+  pointer-events: none;
+  z-index: 6;
+}
+
+.joy-base,
+.joy-knob {
+  position: absolute;
+  border-radius: 50%;
+}
+
+.joy-base {
+  inset: 0;
+  background: rgba(255, 246, 220, 0.16);
+  border: 2px solid rgba(255, 246, 220, 0.45);
+}
+
+.joy-knob {
+  width: 52px;
+  height: 52px;
+  left: 33px;
+  top: 33px;
+  background: rgba(240, 196, 58, 0.92);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.25);
+}
+
+.modal {
+  position: absolute;
+  inset: 0;
+  background: rgba(12, 20, 10, 0.55);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  z-index: 10;
+  padding: 16px;
+  padding-bottom: calc(16px + var(--safe-bottom));
+}
+
+.modal[hidden] {
+  display: none !important;
+}
+
+.modal-card {
+  width: min(420px, 100%);
+  background: #f7efd4;
+  color: var(--ink);
+  border-radius: 20px 20px 16px 16px;
+  padding: 18px 16px 14px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.28);
+}
+
+.modal-card h2 {
+  margin: 0 0 10px;
+  font-size: 20px;
+}
+
+.modal-card p {
+  margin: 0 0 12px;
+  line-height: 1.4;
+}
+
+.upgrade-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(29, 42, 22, 0.12);
+}
+
+.upgrade-row strong {
+  display: block;
+}
+
+.upgrade-row span {
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.buy-btn {
+  background: #3d7a32;
+  color: white;
+  padding: 8px 10px;
+  min-width: 88px;
+}
+
+.buy-btn:disabled {
+  opacity: 0.45;
+}
+
+.close-btn {
+  margin-top: 12px;
+  width: 100%;
+  height: 42px;
+  background: #e4d7b0;
+  color: var(--ink);
+}
+
+.danger-btn {
+  width: 100%;
+  height: 42px;
+  background: var(--barn);
+  color: white;
+  margin-bottom: 8px;
+}
+
+#reset-confirm {
+  background: rgba(180, 51, 42, 0.08);
+  padding: 10px;
+  border-radius: 12px;
+}

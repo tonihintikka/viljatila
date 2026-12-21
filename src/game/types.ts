@@ -1,0 +1,159 @@
+export type ItemId = 'vehna' | 'ohra' | 'maissi' | 'auringonkukka' | 'jauho' | 'leipa';
+
+export type CropId = 'vehna' | 'ohra' | 'maissi' | 'auringonkukka';
+
+export type UpgradeId = 'capacity' | 'speed' | 'harvest' | 'workerSpeed';
+
+export type PadKind =
+  | 'field'
+  | 'mill'
+  | 'bakery'
+  | 'renki'
+  | 'kuljettaja'
+  | 'traktori'
+  | 'puimuri'
+  | 'silo'
+  | 'upgrade';
+
+export interface Vec2 {
+  x: number;
+  y: number;
+}
+
+export interface Rect {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+export interface CropDef {
+  id: CropId;
+  name: string;
+  value: number;
+  growSeconds: number;
+  stem: string;
+  head: string;
+}
+
+export interface ItemDef {
+  id: ItemId;
+  name: string;
+  value: number;
+  color: string;
+}
+
+export interface Stalk {
+  x: number;
+  y: number;
+  growth: number;
+}
+
+export interface Field {
+  id: string;
+  crop: CropId;
+  rect: Rect;
+  unlocked: boolean;
+  stalks: Stalk[];
+}
+
+export interface UnlockPad {
+  id: string;
+  kind: PadKind;
+  label: string;
+  detail: string;
+  x: number;
+  y: number;
+  cost: number;
+  remaining: number;
+  unlocked: boolean;
+  repeatable: boolean;
+  level: number;
+  maxLevel: number;
+  requires: string[];
+  fieldId?: string;
+}
+
+export interface Actor {
+  x: number;
+  y: number;
+  facing: number;
+  carry: ItemId[];
+  capacity: number;
+  swing: number;
+  harvestCd: number;
+}
+
+export interface Worker extends Actor {
+  id: number;
+  kind: 'renki' | 'kuljettaja';
+  tx: number;
+  ty: number;
+  wait: number;
+}
+
+export interface Machine {
+  kind: 'traktori' | 'puimuri';
+  x: number;
+  y: number;
+  angle: number;
+  t: number;
+  harvestCd: number;
+}
+
+export interface Particle {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  maxLife: number;
+  color: string;
+  size: number;
+  kind: 'spark' | 'coin' | 'text';
+  text?: string;
+}
+
+export interface Floater {
+  x: number;
+  y: number;
+  text: string;
+  life: number;
+  color: string;
+}
+
+export interface Processor {
+  unlocked: boolean;
+  input: number;
+  output: number;
+  timer: number;
+}
+
+export interface Upgrades {
+  capacity: number;
+  speed: number;
+  harvest: number;
+  workerSpeed: number;
+}
+
+export interface SaveData {
+  version: 1;
+  coins: number;
+  upgrades: Upgrades;
+  pads: Record<string, { remaining: number; unlocked: boolean; level: number }>;
+  fields: Record<string, number[]>;
+  mill: Processor;
+  bakery: Processor;
+  muted: boolean;
+  lastSave: number;
+  player: Vec2;
+  tutorialDone: boolean;
+}
+
+export interface HudSnapshot {
+  coins: number;
+  carry: number;
+  capacity: number;
+  level: number;
+  muted: boolean;
+}
