@@ -1,12 +1,16 @@
+import { makeMysteryCrate, makeVipTruck } from './models';
 import { ActorView } from './render/actors';
 import { BuyerView } from './render/buyers';
 import { CropView } from './render/crops';
 import { DutyView } from './render/duties';
 import { GoalGhostView } from './render/goalGhost';
+import { GoldenCropView } from './render/goldenCrops';
 import { JuiceEffects } from './render/juiceEffects';
 import { OverlayView } from './render/overlays';
 import { SceneRig } from './render/scene';
 import type { RenderState } from './render/types';
+import { VipTruckView } from './render/vipTruck';
+import { WeatherFxView } from './render/weatherFx';
 import { WorldView } from './render/world';
 
 export type { RenderState } from './render/types';
@@ -22,6 +26,9 @@ export class GameRenderer {
   private duties: DutyView;
   private juice: JuiceEffects;
   private ghosts: GoalGhostView;
+  private goldenCrops: GoldenCropView;
+  private weatherFx: WeatherFxView;
+  private vipTruck: VipTruckView;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -34,6 +41,9 @@ export class GameRenderer {
     this.duties = new DutyView();
     this.juice = new JuiceEffects(this.sceneRig.scene);
     this.ghosts = new GoalGhostView(this.sceneRig.scene);
+    this.goldenCrops = new GoldenCropView(this.sceneRig.scene);
+    this.weatherFx = new WeatherFxView(this.sceneRig.scene, makeMysteryCrate);
+    this.vipTruck = new VipTruckView(makeVipTruck);
     this.sceneRig.resize();
   }
 
@@ -64,6 +74,9 @@ export class GameRenderer {
     this.duties.update(state, this.sceneRig);
     this.juice.sync(state, this.actors.playerRigGroup());
     this.ghosts.update(state);
+    this.goldenCrops.update(state);
+    this.weatherFx.update(state, this.sceneRig, this.sceneRig.scene);
+    this.vipTruck.sync(state, this.sceneRig.scene);
     this.juice.maybeSparkle(state);
     this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
     this.sceneRig.trackQuality(performance.now() - t0, state.time);

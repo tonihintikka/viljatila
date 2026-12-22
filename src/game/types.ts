@@ -75,6 +75,7 @@ export interface Stalk {
   x: number;
   y: number;
   growth: number;
+  golden?: boolean;
 }
 
 export interface Field {
@@ -314,6 +315,20 @@ export interface SaveData {
   carry: ItemId[];
   marketStock: ItemId[];
   tutorialDone: boolean;
+  goldenFields?: Record<string, number[]>;
+  rushStreak?: number;
+  contracts?: SavedContract[];
+  goldenHarvested?: number;
+}
+
+export interface SavedContract {
+  id: string;
+  kind: string;
+  item?: ItemId;
+  needed: number;
+  progress: number;
+  reward: number;
+  label: string;
 }
 
 export interface HudSnapshot {
@@ -335,6 +350,17 @@ export interface HudSnapshot {
   comboLabel: string;
   comboMeter: number;
   feverActive: boolean;
+  rushStreak: number;
+  rushStreakMul: number;
+  vipActive: boolean;
+  vipLabel: string;
+  vipProgress: number;
+  weatherActive: boolean;
+  weatherLabel: string;
+  boostActive: boolean;
+  boostLabel: string;
+  contractsReady: number;
+  contracts: { label: string; progress: number; needed: number; reward: number }[];
 }
 
 export interface NextGoal {

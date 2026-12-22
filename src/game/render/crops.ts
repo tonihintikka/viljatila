@@ -50,10 +50,17 @@ export class CropView {
           sproutCount++;
         } else {
           const tall = field.crop === 'mansikka' ? 0.85 : 1;
-          dummy.scale.set((0.72 + g * 0.42) * pop, (0.38 + g * 0.95) * tall * pop, (0.72 + g * 0.42) * pop);
+          const golden = Boolean(stalk.golden && stalk.growth >= 1);
+          const goldScale = golden ? 1.18 + Math.sin(state.time * 6 + stalk.x * 0.1) * 0.04 : 1;
+          dummy.scale.set(
+            (0.72 + g * 0.42) * pop * goldScale,
+            (0.38 + g * 0.95) * tall * pop * goldScale,
+            (0.72 + g * 0.42) * pop * goldScale,
+          );
           dummy.updateMatrix();
           mesh.setMatrixAt(ripeCount, dummy.matrix);
-          if (stalk.growth >= 1) tint.set('#ffffff');
+          if (golden) tint.set('#ffd24a');
+          else if (stalk.growth >= 1) tint.set('#ffffff');
           else tint.set(stalk.growth > 0.62 ? '#e8f0b0' : '#b7c45a');
           mesh.setColorAt(ripeCount, tint);
           ripeCount++;

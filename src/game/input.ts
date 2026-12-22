@@ -115,5 +115,8 @@ export class InputController {
 }
 
 function isUiTarget(target: EventTarget | null): boolean {
-  return target instanceof HTMLElement && Boolean(target.closest('button, .modal, .modal-card, .hud-actions, a, input'));
+  return (
+    target instanceof HTMLElement &&
+    Boolean(target.closest('button, .modal, .modal-card, .hud-actions, .contracts-panel, a, input'))
+  );
 }

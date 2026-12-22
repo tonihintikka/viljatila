@@ -14,6 +14,8 @@ import {
 } from './config';
 import type { HudSnapshot, LicenseId, Licenses, UpgradeId, Upgrades } from './types';
 import { ReturnCard } from './ui/returnCard';
+import { SessionContractsUi } from './ui/sessionContracts';
+import { GameToast } from './ui/toast';
 
 export class GameUI {
   readonly coinsEl = document.getElementById('hud-coins')!;
@@ -36,6 +38,13 @@ export class GameUI {
   readonly comboLabel = document.getElementById('combo-label')!;
   readonly comboFill = document.getElementById('combo-fill')!;
   readonly returnCard = new ReturnCard();
+  readonly toast = new GameToast();
+  readonly contractsUi = new SessionContractsUi();
+  readonly vipEl = document.getElementById('vip-banner')!;
+  readonly vipText = document.getElementById('vip-text')!;
+  readonly vipFill = document.getElementById('vip-fill')!;
+  readonly weatherEl = document.getElementById('weather-pill')!;
+  readonly boostEl = document.getElementById('boost-chip')!;
   onReturnCollect: (() => void) | null = null;
   modalOpen = false;
 
@@ -67,6 +76,20 @@ export class GameUI {
     this.comboEl.classList.toggle('fever', hud.feverActive);
     this.comboLabel.textContent = hud.comboLabel;
     this.comboFill.style.width = `${Math.round(Math.max(0, Math.min(1, hud.comboMeter)) * 100)}%`;
+    this.vipEl.hidden = !hud.vipActive;
+    if (hud.vipActive) {
+      this.vipText.textContent = hud.vipLabel;
+      this.vipFill.style.width = `${Math.round(Math.max(0, Math.min(1, hud.vipProgress)) * 100)}%`;
+    }
+    this.weatherEl.hidden = !hud.weatherActive;
+    this.weatherEl.textContent = hud.weatherLabel;
+    this.boostEl.hidden = !hud.boostActive;
+    this.boostEl.textContent = hud.boostLabel;
+    this.contractsUi.update(hud.contracts, hud.contractsReady);
+  }
+
+  showToast(text: string): void {
+    this.toast.show(text);
   }
 
   hideHint(): void {

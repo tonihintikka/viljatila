@@ -65,7 +65,7 @@ export function updateComboFever(state: GameState, dt: number): void {
   }
 }
 
-export function notePlayerHarvest(state: GameState, crop: CropId, x: number, y: number): void {
+export function notePlayerHarvest(state: GameState, crop: CropId, x: number, y: number, golden = false): void {
   const combo = state.combo;
   if (combo.feverLeft <= 0) {
     if (combo.sinceHarvest >= COMBO_RESET_SECONDS) combo.combo = 0;
@@ -76,13 +76,15 @@ export function notePlayerHarvest(state: GameState, crop: CropId, x: number, y: 
   state.audio.harvestNote(combo.combo);
   const base = CROPS[crop].value;
   const boosted = Math.round(base * feverValueMul(state));
-  state.floaters.push({
-    x,
-    y: y - 18,
-    text: feverActive(state) ? `+${boosted} €` : CROPS[crop].name,
-    life: feverActive(state) ? 0.85 : 0.55,
-    color: feverActive(state) ? '#ffd24a' : '#fff6dc',
-  });
+  if (!golden) {
+    state.floaters.push({
+      x,
+      y: y - 18,
+      text: feverActive(state) ? `+${boosted} €` : CROPS[crop].name,
+      life: feverActive(state) ? 0.85 : 0.55,
+      color: feverActive(state) ? '#ffd24a' : '#fff6dc',
+    });
+  }
   if (combo.feverLeft <= 0 && combo.combo >= FEVER_STREAK) startFever(state);
 }
 

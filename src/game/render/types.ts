@@ -76,6 +76,15 @@ export interface RenderState {
   harvestLevel: number;
   duties: DutyMarker[];
   rush: RushOrder;
+  weatherKind: 'none' | 'sun' | 'rain';
+  crateActive: boolean;
+  crateX: number;
+  crateY: number;
+  vipActive: boolean;
+  vipX: number;
+  vipY: number;
+  vipFacing: number;
+  vipMoving: boolean;
   canvasW: number;
   canvasH: number;
 }

@@ -23,6 +23,10 @@ import type {
   Worker,
 } from './types';
 import type { ComboFeverState } from './systems/comboFever';
+import type { GoldenCropState } from './systems/goldenCrops';
+import type { SessionContractsState } from './systems/sessionContracts';
+import type { VipEventsState } from './systems/vipEvents';
+import type { WeatherAndCratesState } from './systems/weatherAndCrates';
 
 export interface GameState {
   save: SaveData;
@@ -39,6 +43,10 @@ export interface GameState {
   pops: PopFx[];
   harvestPops: HarvestPopFx[];
   combo: ComboFeverState;
+  golden: GoldenCropState;
+  vipEvents: VipEventsState;
+  weatherFx: WeatherAndCratesState;
+  contracts: SessionContractsState;
   cameraFocus: CameraFocus | null;
   sparkleCash: number;
   mill: Processor;

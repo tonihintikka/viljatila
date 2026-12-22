@@ -94,6 +94,14 @@ export class GameAudio {
     this.hapticPattern([12, 30, 24]);
   }
 
+  goldenHarvest(): void {
+    this.blip(659.25, 0.1, 'triangle', 0.05);
+    this.blip(830.61, 0.12, 'sine', 0.046, 0.05);
+    this.blip(987.77, 0.14, 'triangle', 0.044, 0.1);
+    this.blip(1318.5, 0.2, 'sine', 0.04, 0.16);
+    this.hapticPattern([10, 24, 18, 28]);
+  }
+
   deposit(): void {
     this.dropOff();
   }
