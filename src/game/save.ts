@@ -237,11 +237,25 @@ function sanitizeContracts(value: unknown): SavedContract[] | undefined {
   return rows.slice(0, 3);
 }
 
+let savesLocked = false;
+
+export function lockSaves(): void {
+  savesLocked = true;
+}
+
 export function writeSave(data: SaveData): void {
+  if (savesLocked) return;
   data.lastSave = Date.now();
   localStorage.setItem(SAVE_KEY, JSON.stringify(data));
 }
 
 export function clearSave(): void {
-  localStorage.removeItem(SAVE_KEY);
+  lockSaves();
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const key = localStorage.key(i);
+    if (!key) continue;
+    if (key === SAVE_KEY || key.startsWith('viljatila')) keys.push(key);
+  }
+  for (const key of keys) localStorage.removeItem(key);
 }

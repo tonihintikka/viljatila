@@ -188,6 +188,7 @@ export class Game {
     this.renderer = new GameRenderer(canvas);
     window.addEventListener('resize', () => this.renderer.resize());
     window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('beforeunload', () => this.persist());
     window.addEventListener('pageshow', () => this.resumeFromBackground());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.persist();

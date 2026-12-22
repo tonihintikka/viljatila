@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta
       name="viewport"
-      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
     />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="mobile-web-app-capable" content="yes" />
@@ -184,12 +184,19 @@
           </div>
           <div class="sheet-body">
             <p>Viljatila tallentaa edistymisen automaattisesti tähän laitteeseen.</p>
-            <button type="button" id="btn-reset" class="danger-btn">Nollaa tallennus</button>
-            <p id="reset-confirm" hidden>
-              Haluatko varmasti nollata tilan? Tätä ei voi perua.
-              <button type="button" id="btn-reset-yes" class="danger-btn">Kyllä, nollaa</button>
-              <button type="button" id="btn-reset-no" class="close-btn">Peruuta</button>
+            <p class="settings-note">
+              <strong>Uusi tila</strong> on prestige: kirja, tähdet ja ketjukerroin säilyvät.
+              <strong>Aloita uusi peli</strong> nollaa kaiken edistymisen täysin alusta.
             </p>
+            <button type="button" id="btn-reset" class="danger-btn">Aloita uusi peli</button>
+            <div id="reset-confirm" class="reset-confirm-card" hidden>
+              <p>
+                Tämä nollaa kolikot, päivitykset, tähdet, saavutuskirjan ja muun edistymisen.
+                Peli alkaa alusta aloituspellolta. Tätä ei voi perua.
+              </p>
+              <button type="button" id="btn-reset-yes" class="danger-btn reset-yes-btn">Aloita alusta</button>
+              <button type="button" id="btn-reset-no" class="close-btn">Peruuta</button>
+            </div>
           </div>
         </div>
       </div>
