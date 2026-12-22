@@ -330,7 +330,7 @@ export function makeBackpack(level: number): THREE.Group {
 }
 
 export function makeCharacter(
-  kind: 'johtaja' | 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja',
+  kind: 'johtaja' | 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja' | 'kassalahetti',
   toolLevel = 0,
 ): THREE.Group {
   const g = new THREE.Group();
@@ -343,7 +343,9 @@ export function makeCharacter(
           ? MAT.kuljettaja
           : kind === 'mekaanikko'
             ? lambert(0x5a6570)
-            : lambert(0xb4332a);
+            : kind === 'kassalahetti'
+              ? lambert(0x1f4f78)
+              : lambert(0xb4332a);
   const hatMat =
     kind === 'johtaja'
       ? MAT.straw
@@ -351,7 +353,9 @@ export function makeCharacter(
         ? MAT.hatRenki
         : kind === 'myyja'
           ? lambert(0xf4ead0)
-          : lambert(0x6b3e12);
+          : kind === 'kassalahetti'
+            ? lambert(0x16324c)
+            : lambert(0x6b3e12);
 
   const leftLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x3b2a1a), -0.12, 0.28, 0);
   const rightLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x3b2a1a), 0.12, 0.28, 0);
@@ -369,13 +373,19 @@ export function makeCharacter(
   leftArm.name = 'leftArm';
   rightArm.name = 'rightArm';
 
-  const backpack = kind === 'johtaja' ? makeBackpack(0) : makeBackpack(1);
+  const backpack = kind === 'kassalahetti' ? new THREE.Group() : kind === 'johtaja' ? makeBackpack(0) : makeBackpack(1);
+  backpack.name = 'backpack';
   const stack = new THREE.Group();
   stack.name = 'stack';
   stack.position.set(0, 1.08, -0.34);
   const cashStack = new THREE.Group();
   cashStack.name = 'cashStack';
   cashStack.position.set(0.42, 1.02, -0.18);
+  const satchel =
+    kind === 'kassalahetti'
+      ? mesh(new THREE.BoxGeometry(0.28, 0.22, 0.12), lambert(0x6b3e12), 0.34, 0.62, 0.1)
+      : new THREE.Group();
+  satchel.name = 'satchel';
 
   const harvestKind = kind === 'johtaja' || kind === 'renki';
   const tool = harvestKind ? makeHarvestTool(kind === 'johtaja' ? toolLevel : 0) : new THREE.Group();
@@ -384,7 +394,7 @@ export function makeCharacter(
   const orbit = kind === 'johtaja' ? makeOrbitTools(toolLevel) : new THREE.Group();
   orbit.name = 'orbitTools';
 
-  g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, backpack, stack, cashStack, tool, orbit);
+  g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, backpack, stack, cashStack, satchel, tool, orbit);
   g.userData.kind = kind;
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) o.userData.owned = false;

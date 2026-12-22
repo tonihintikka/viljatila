@@ -320,6 +320,9 @@ export const MARKET_STAND = { x: 1008, y: 448 };
 export const LOADING_BAY = { x: 1124, y: 418 };
 export const ROAD_LEFT = { x: 640, y: 418 };
 export const ROAD_RIGHT = { x: 2480, y: 418 };
+export const MARKET_EXIT_RIGHT = { x: 1340, y: 418 };
+export const CASH_COURIER_MAX = 3;
+export const CASH_COURIER_BASE_COST = 190;
 export const MILL = { x: 430, y: 300, w: 150, h: 150 };
 export const MILL_IN = { x: 400, y: 460, w: 90, h: 54 };
 export const MILL_OUT = { x: 510, y: 460, w: 90, h: 54 };
@@ -766,6 +769,18 @@ export function createPads(): UnlockPad[] {
       maxLevel: BUILDING_MAX_LEVEL,
       requires: ['unlock-vienti'],
       buildingId: 'export',
+    }),
+    pad({
+      id: 'unlock-kassalahetti',
+      kind: 'kassalahetti',
+      label: 'Kassalähetti',
+      detail: 'Noutaa kassan ja tallettaa Tilitoimistoon',
+      x: 980,
+      y: 560,
+      cost: CASH_COURIER_BASE_COST,
+      repeatable: true,
+      maxLevel: CASH_COURIER_MAX,
+      requires: [],
     }),
     pad({
       id: 'unlock-tyonjohtaja',

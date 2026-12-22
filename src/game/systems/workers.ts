@@ -3,9 +3,12 @@ import {
   BAKERY_OUT,
   BREW_IN,
   BREW_OUT,
+  CASH_PAD,
+  CASH_PICKUP_RADIUS,
   CROPS,
   MILL_IN,
   MILL_OUT,
+  OFFICE_DROP,
   OIL_IN,
   OIL_OUT,
   SELL_ZONE,
@@ -17,7 +20,8 @@ import type { GameState } from '../state';
 import type { ItemId, Machine, MachineKind, Worker, WorkerKind } from '../types';
 import { noteWorkerCycle, tickWorkerBoost } from './duties';
 import { itemValue, updateSell } from './economy';
-import { burst } from './fx';
+import { burst, spawnFly } from './fx';
+import { noteContractDeposit } from './sessionContracts';
 import { noteCropHarvest } from './achievements';
 import { goldenCashBonus, noteStalkGrowth } from './goldenCrops';
 import { nearestRipe, updateHarvest } from './harvest';
@@ -28,11 +32,11 @@ export function spawnWorker(state: GameState, kind: WorkerKind): void {
   state.workers.push({
     id: state.nextWorkerId++,
     kind,
-    x: 900 + state.workers.length * 12,
-    y: 520,
+    x: kind === 'kassalahetti' ? 930 + state.workers.filter((w) => w.kind === 'kassalahetti').length * 16 : 900 + state.workers.length * 12,
+    y: kind === 'kassalahetti' ? 560 : 520,
     facing: 0,
     carry: [],
-    capacity: kind === 'renki' ? 8 : kind === 'kuljettaja' ? 10 : 6,
+    capacity: kind === 'renki' ? 8 : kind === 'kuljettaja' ? 10 : kind === 'kassalahetti' ? 16 : 6,
     swing: 0,
     harvestCd: 0,
     tx: 900,
@@ -41,6 +45,7 @@ export function spawnWorker(state: GameState, kind: WorkerKind): void {
     tired: false,
     workCycles: 0,
     boost: 0,
+    cashCarry: 0,
   });
 }
 
@@ -74,14 +79,19 @@ export function updateWorkers(state: GameState, dt: number): void {
     w.wait = Math.max(0, w.wait - dt);
     tickWorkerBoost(w, dt);
     if (w.tired) continue;
+    if (w.kind === 'kassalahetti') {
+      const level = state.pads.find((p) => p.id === 'unlock-kassalahetti')?.level ?? 1;
+      w.capacity = 16 + state.save.upgrades.workerSpeed * 2 + Math.max(0, level - 1) * 4;
+    }
     if (w.kind === 'renki') thinkRenki(state, w);
     else if (w.kind === 'kuljettaja') thinkCarrier(state, w);
     else if (w.kind === 'mekaanikko') thinkMechanic(state, w, dt);
+    else if (w.kind === 'kassalahetti') thinkCashCourier(state, w, dt);
     else thinkSeller(state, w);
     const dx = w.tx - w.x;
     const dy = w.ty - w.y;
     const d = Math.hypot(dx, dy);
-    const spd = base * (w.boost > 0 ? 1.35 : 1);
+    const spd = (w.kind === 'kassalahetti' ? base + 8 : base) * (w.boost > 0 ? 1.35 : 1);
     if (d > 4) {
       w.facing = Math.atan2(dy, dx);
       moveActor(state, w, (dx / d) * spd * dt, (dy / d) * spd * dt);
@@ -281,6 +291,53 @@ function thinkSeller(state: GameState, w: Worker): void {
   w.tx = SHOP_IN.x + 50;
   w.ty = SHOP_IN.y + 10;
   void state;
+}
+
+function thinkCashCourier(state: GameState, w: Worker, dt: number): void {
+  const cashX = CASH_PAD.x + CASH_PAD.w / 2;
+  const cashY = CASH_PAD.y + CASH_PAD.h / 2;
+  const officeX = OFFICE_DROP.x + OFFICE_DROP.w / 2;
+  const officeY = OFFICE_DROP.y + OFFICE_DROP.h / 2;
+  if (w.cashCarry > 0 && (w.cashCarry >= w.capacity || state.cashPile <= 0)) {
+    w.tx = officeX;
+    w.ty = officeY;
+    if (!inRect(w.x, w.y, OFFICE_DROP, 10) || w.wait > 0) return;
+    const drop = Math.min(w.cashCarry, Math.max(1, Math.ceil(w.cashCarry * 0.28)));
+    w.cashCarry -= drop;
+    state.coins += drop;
+    noteContractDeposit(state, drop);
+    w.wait = 0.1;
+    spawnFly(state, 'cash', w.x, w.y, officeX, officeY - 10, 0.32, 22);
+    if (w.cashCarry <= 0) {
+      noteWorkerCycle(w);
+      state.floaters.push({
+        x: officeX,
+        y: officeY - 26,
+        text: 'Talletus valmis',
+        life: 0.9,
+        color: '#9dffb0',
+      });
+    }
+    return;
+  }
+  if (state.cashPile > 0 && w.cashCarry < w.capacity) {
+    w.tx = cashX;
+    w.ty = cashY;
+    const near =
+      inRect(w.x, w.y, CASH_PAD, 6) || dist(w.x, w.y, cashX, cashY) <= CASH_PICKUP_RADIUS;
+    if (!near || w.wait > 0) return;
+    const room = w.capacity - w.cashCarry;
+    const take = Math.min(state.cashPile, room, Math.max(1, Math.ceil(state.cashPile * 0.16)));
+    if (take <= 0) return;
+    state.cashPile -= take;
+    w.cashCarry += take;
+    w.wait = 0.14;
+    spawnFly(state, 'cash', cashX, cashY, w.x, w.y, 0.3, 20);
+    return;
+  }
+  w.tx = 948;
+  w.ty = 548;
+  void dt;
 }
 
 export function updateMachines(state: GameState, dt: number): void {

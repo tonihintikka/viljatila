@@ -1,4 +1,6 @@
 import {
+  CASH_COURIER_BASE_COST,
+  CASH_COURIER_MAX,
   LICENSE_INFO,
   LICENSE_ORDER,
   STAFF_TOOL_LEVEL,
@@ -8,6 +10,7 @@ import {
   licenseCost,
   processorCap,
   upgradeCost,
+  workerSpeedFor,
 } from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
@@ -91,6 +94,7 @@ export function padGateMet(harvestLevel: number, pad: UnlockPad): boolean {
 }
 
 export function padShown(pads: UnlockPad[], pad: UnlockPad): boolean {
+  if (pad.kind === 'kassalahetti') return false;
   if (pad.repeatable) {
     if (pad.level >= pad.maxLevel) return false;
   } else if (pad.unlocked) {
@@ -180,11 +184,12 @@ function completePad(state: GameState, pad: UnlockPad): void {
 }
 
 export function syncUnlockSpawns(state: GameState): void {
-  const counts: { kind: 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja'; id: string }[] = [
+  const counts: { kind: 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja' | 'kassalahetti'; id: string }[] = [
     { kind: 'renki', id: 'unlock-renki' },
     { kind: 'kuljettaja', id: 'unlock-kuljettaja' },
     { kind: 'mekaanikko', id: 'unlock-mekaanikko' },
     { kind: 'myyja', id: 'unlock-myyja' },
+    { kind: 'kassalahetti', id: 'unlock-kassalahetti' },
   ];
   for (const row of counts) {
     const want = state.pads.find((p) => p.id === row.id)?.level ?? 0;
@@ -214,9 +219,68 @@ export function buyUpgrade(state: GameState, id: UpgradeId): void {
   spendCash(state, cost);
   state.save.upgrades[id] += 1;
   refreshCapacity(state);
-  state.ui.renderUpgrades(state.save.upgrades, spendableCash(state), (next) => buyUpgrade(state, next));
+  refreshUpgradePanel(state);
   state.audio.unlock();
   state.persist();
+}
+
+export function cashCourierLevel(state: GameState): number {
+  return state.pads.find((p) => p.id === 'unlock-kassalahetti')?.level ?? 0;
+}
+
+export function cashCourierReady(state: GameState): boolean {
+  return state.save.tutorialDone || state.coins > 0 || state.carriedCash > 0 || state.cashPile > 0;
+}
+
+export function cashCourierCost(level: number): number {
+  return Math.round(CASH_COURIER_BASE_COST * Math.pow(1.7, Math.max(0, level)));
+}
+
+export function cashCourierCapacity(state: GameState): number {
+  return 16 + state.save.upgrades.workerSpeed * 2 + Math.max(0, cashCourierLevel(state) - 1) * 4;
+}
+
+export function cashCourierSpeed(state: GameState): number {
+  return workerSpeedFor(state.save.upgrades.workerSpeed) + 8;
+}
+
+export function buyCashCourier(state: GameState): void {
+  const pad = state.pads.find((p) => p.id === 'unlock-kassalahetti');
+  if (!pad || pad.level >= CASH_COURIER_MAX || !cashCourierReady(state)) return;
+  const cost = cashCourierCost(pad.level);
+  if (spendableCash(state) < cost) return;
+  spendCash(state, cost);
+  pad.level += 1;
+  pad.unlocked = pad.level >= CASH_COURIER_MAX;
+  pad.remaining = pad.unlocked ? 0 : cashCourierCost(pad.level);
+  syncUnlockSpawns(state);
+  refreshUpgradePanel(state);
+  state.audio.unlock();
+  state.floaters.push({
+    x: state.player.x,
+    y: state.player.y - 30,
+    text: pad.level === 1 ? 'Kassalähetti palkattu!' : `Kassalähetti ${pad.level}`,
+    life: 1.2,
+    color: '#fff6dc',
+  });
+  state.persist();
+}
+
+export function refreshUpgradePanel(state: GameState): void {
+  state.ui.renderUpgrades(
+    state.save.upgrades,
+    spendableCash(state),
+    (next) => buyUpgrade(state, next),
+    {
+      level: cashCourierLevel(state),
+      max: CASH_COURIER_MAX,
+      cost: cashCourierCost(cashCourierLevel(state)),
+      ready: cashCourierReady(state),
+      capacity: cashCourierCapacity(state),
+      speed: Math.round(cashCourierSpeed(state)),
+    },
+    () => buyCashCourier(state),
+  );
 }
 
 export function buyLicense(state: GameState, id: LicenseId): void {
