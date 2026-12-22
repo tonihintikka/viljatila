@@ -199,11 +199,11 @@ export function syncUnlockSpawns(state: GameState): void {
 export function buyUpgrade(state: GameState, id: UpgradeId): void {
   const level = state.save.upgrades[id];
   const cost = upgradeCost(id, level);
-  if (level >= UPGRADE_INFO[id].max || state.coins < cost) return;
-  state.coins -= cost;
+  if (level >= UPGRADE_INFO[id].max || spendableCash(state) < cost) return;
+  spendCash(state, cost);
   state.save.upgrades[id] += 1;
   refreshCapacity(state);
-  state.ui.renderUpgrades(state.save.upgrades, state.coins, (next) => buyUpgrade(state, next));
+  state.ui.renderUpgrades(state.save.upgrades, spendableCash(state), (next) => buyUpgrade(state, next));
   state.audio.unlock();
   state.persist();
 }
@@ -217,11 +217,11 @@ export function buyLicense(state: GameState, id: LicenseId): void {
     if (prev && state.licenses[prev] <= 0) return;
   }
   const cost = licenseCost(id, state.licenses);
-  if (state.coins < cost) return;
-  state.coins -= cost;
+  if (spendableCash(state) < cost) return;
+  spendCash(state, cost);
   state.licenses[id] += 1;
   if (id === 'imperiumi') state.stars += 1;
-  state.ui.renderLicenses(state.licenses, state.coins, (next) => buyLicense(state, next));
+  state.ui.renderLicenses(state.licenses, spendableCash(state), (next) => buyLicense(state, next));
   state.audio.unlock();
   state.floaters.push({ x: state.player.x, y: state.player.y - 30, text: `${info.name} ostettu!`, life: 1.3, color: '#fff6dc' });
   state.persist();

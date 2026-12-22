@@ -86,7 +86,7 @@ export class GameUI {
     this.modalOpen = Boolean(document.querySelector('.modal:not([hidden])')) || this.returnCard.visible;
   }
 
-  renderUpgrades(upgrades: Upgrades, coins: number, onBuy: (id: UpgradeId) => void): void {
+  renderUpgrades(upgrades: Upgrades, funds: number, onBuy: (id: UpgradeId) => void): void {
     const ids: UpgradeId[] = ['harvest', 'capacity', 'speed', 'workerSpeed'];
     this.upgradeList.innerHTML = '';
     for (const id of ids) {
@@ -109,14 +109,14 @@ export class GameUI {
       btn.className = 'buy-btn';
       btn.type = 'button';
       btn.textContent = maxed ? 'Max' : `${cost} €`;
-      btn.disabled = maxed || coins < cost;
+      btn.disabled = maxed || funds < cost;
       btn.addEventListener('click', () => onBuy(id));
       row.appendChild(btn);
       this.upgradeList.appendChild(row);
     }
   }
 
-  renderLicenses(licenses: Licenses, coins: number, onBuy: (id: LicenseId) => void): void {
+  renderLicenses(licenses: Licenses, funds: number, onBuy: (id: LicenseId) => void): void {
     this.licenseList.innerHTML = '';
     for (const id of LICENSE_ORDER) {
       const info = LICENSE_INFO[id];
@@ -138,7 +138,7 @@ export class GameUI {
       btn.className = 'buy-btn';
       btn.type = 'button';
       btn.textContent = maxed ? 'OK' : `${cost} €`;
-      btn.disabled = maxed || locked || coins < cost;
+      btn.disabled = maxed || locked || funds < cost;
       btn.addEventListener('click', () => onBuy(id));
       row.appendChild(btn);
       this.licenseList.appendChild(row);

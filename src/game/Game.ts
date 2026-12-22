@@ -32,7 +32,7 @@ import {
   nextPad,
   updatePads,
 } from './systems/progression';
-import { updateCashPickup, updateOfficeDeposit } from './systems/treasury';
+import { spendableCash, updateCashPickup, updateOfficeDeposit } from './systems/treasury';
 import { updateMachines, updateWorkers } from './systems/workers';
 import type { BuyerKind, SaveData } from './types';
 import { GameUI } from './ui';
@@ -185,13 +185,13 @@ export class Game {
 
   private openWorkshop(): void {
     const state = this.state;
-    this.ui.renderUpgrades(state.save.upgrades, state.coins, (id) => buyUpgrade(state, id));
+    this.ui.renderUpgrades(state.save.upgrades, spendableCash(state), (id) => buyUpgrade(state, id));
     this.ui.open('modal-upgrades');
   }
 
   private openLicenses(): void {
     const state = this.state;
-    this.ui.renderLicenses(state.licenses, state.coins, (id) => buyLicense(state, id));
+    this.ui.renderLicenses(state.licenses, spendableCash(state), (id) => buyLicense(state, id));
     this.ui.open('modal-licenses');
   }
 

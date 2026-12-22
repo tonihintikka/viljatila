@@ -31,6 +31,23 @@ body {
   -webkit-touch-callout: none;
 }
 
+button,
+.modal,
+.modal-card,
+.hud-actions,
+.buy-btn,
+.close-btn,
+.collect-btn,
+.danger-btn,
+.icon-btn,
+.text-btn {
+  touch-action: manipulation;
+}
+
+.modal-card {
+  touch-action: pan-y;
+}
+
 #app {
   position: fixed;
   inset: 0;
