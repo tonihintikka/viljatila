@@ -49,6 +49,9 @@ export class ActorView {
     for (const machine of state.machines) {
       if (!this.machineRigs.has(machine.kind)) {
         const rig = machine.kind === 'traktori' ? makeTractor() : makeCombine();
+        rig.traverse((o) => {
+          o.frustumCulled = false;
+        });
         this.machineRigs.set(machine.kind, rig);
         scene.add(rig);
       }
@@ -140,7 +143,7 @@ export class ActorView {
       rig.position.set(wx(machine.x), 0, wz(machine.y));
       rig.rotation.y = -machine.angle;
       rig.traverse((o) => {
-        if (o.name === 'wheel' && o instanceof THREE.Mesh) o.rotation.x += 0.25;
+        if (o.name === 'wheel' && o instanceof THREE.Mesh) o.rotateY(0.28);
       });
       const reel = rig.getObjectByName('reel');
       if (reel) reel.rotation.x = state.time * 8;

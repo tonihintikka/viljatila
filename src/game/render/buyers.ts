@@ -12,6 +12,9 @@ export class BuyerView {
     for (const buyer of state.buyers) {
       if (!this.buyerRigs.has(buyer.id)) {
         const rig = buyer.kind === 'asiakas' ? makeCustomer(buyer.outfit) : buyer.kind === 'pakettiauto' ? makeVan() : makeTruck();
+        rig.traverse((o) => {
+          o.frustumCulled = false;
+        });
         this.buyerRigs.set(buyer.id, rig);
         scene.add(rig);
       }
@@ -46,7 +49,7 @@ export class BuyerView {
         if (bag) bag.visible = buyer.carrying;
       } else {
         rig.traverse((o) => {
-          if (o.name === 'wheel' && o instanceof THREE.Mesh && moving) o.rotation.x += 0.28;
+          if (o.name === 'wheel' && o instanceof THREE.Mesh && moving) o.rotateY(0.28);
         });
         const cargo = rig.getObjectByName('cargo') as THREE.Group | undefined;
         if (cargo) {

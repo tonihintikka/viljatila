@@ -135,8 +135,10 @@ export function updateMachines(state: GameState, dt: number): void {
   const fields = state.fields.filter((f) => f.unlocked);
   if (!fields.length) return;
   for (const m of state.machines) {
-    m.t += dt * (m.kind === 'puimuri' ? 0.35 : 0.25);
-    const field = fields[Math.floor(m.t) % fields.length];
+    m.t = Math.max(0, m.t + dt * (m.kind === 'puimuri' ? 0.35 : 0.25));
+    const fieldIndex = ((Math.floor(m.t) % fields.length) + fields.length) % fields.length;
+    const field = fields[fieldIndex];
+    if (!field) return;
     const u = m.t % 1;
     const x = field.rect.x + 20 + u * (field.rect.w - 40);
     const y = field.rect.y + field.rect.h / 2 + Math.sin(m.t * Math.PI * 2) * (field.rect.h * 0.28);
