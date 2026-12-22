@@ -8,6 +8,14 @@ export const WORLD_SCALE = 0.058;
 
 export const PLAYER_RADIUS = 16;
 
+export const CASH_PILE_CAP = 80;
+export const CASH_NEAR_FULL = 0.82;
+export const STAFF_TOOL_LEVEL = 2;
+export const MACHINE_SERVICE_SECONDS = 0.8;
+export const WORKER_TIRED_CYCLES = 5;
+export const RUSH_ORDER_AMOUNT = 12;
+export const RUSH_ORDER_SECONDS = 28;
+
 export function wx(x: number): number {
   return x * WORLD_SCALE;
 }
@@ -39,34 +47,45 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   leipa: { id: 'leipa', name: 'Leipä', value: 18, color: '#c9843a' },
 };
 
+export const TOOL_NAMES = ['Sirppi', 'Viikate', 'Teräsviikate', 'Moottorileikkuri'] as const;
+
 export const UPGRADE_INFO: Record<
   UpgradeId,
   { name: string; blurb: string; baseCost: number; max: number }
 > = {
-  capacity: { name: 'Kantokyky', blurb: ' enemmän säkkejä selkään', baseCost: 18, max: 8 },
-  speed: { name: 'Juoksunopeus', blurb: ' johtaja liikkuu rivakammin', baseCost: 16, max: 8 },
-  harvest: { name: 'Korjuuteho', blurb: ' nopeampi ja laajempi korjuu', baseCost: 20, max: 8 },
-  workerSpeed: { name: 'Työntekijöiden nopeus', blurb: ' rengit ja kantajat kiiruhtavat', baseCost: 22, max: 8 },
+  capacity: { name: 'Kantokyky', blurb: ' enemmän säkkejä selkään', baseCost: 28, max: 8 },
+  speed: { name: 'Juoksunopeus', blurb: ' johtaja liikkuu rivakammin', baseCost: 26, max: 8 },
+  harvest: { name: 'Välineet', blurb: ' parempi korjuuväline ja laajempi kaari', baseCost: 32, max: 3 },
+  workerSpeed: { name: 'Työntekijöiden nopeus', blurb: ' rengit ja kantajat kiiruhtavat', baseCost: 40, max: 8 },
 };
 
 export function upgradeCost(id: UpgradeId, level: number): number {
-  return Math.round(UPGRADE_INFO[id].baseCost * Math.pow(1.55, level));
+  return Math.round(UPGRADE_INFO[id].baseCost * Math.pow(1.62, level));
+}
+
+export function toolNameFor(level: number): string {
+  const idx = Math.max(0, Math.min(TOOL_NAMES.length - 1, Math.floor(level)));
+  return TOOL_NAMES[idx];
+}
+
+export function nextToolName(level: number): string {
+  return toolNameFor(Math.min(TOOL_NAMES.length - 1, level + 1));
 }
 
 export function capacityFor(level: number, silo: boolean): number {
-  return 20 + level * 6 + (silo ? 10 : 0);
+  return 8 + level * 4 + (silo ? 6 : 0);
 }
 
 export function speedFor(level: number): number {
-  return 132 + level * 14;
+  return 112 + level * 12;
 }
 
 export function harvestRadiusFor(level: number): number {
-  return 34 + level * 4;
+  return 24 + level * 6;
 }
 
 export function harvestIntervalFor(level: number): number {
-  return Math.max(0.07, 0.2 - level * 0.015);
+  return Math.max(0.07, 0.28 - level * 0.045);
 }
 
 export function workerSpeedFor(level: number): number {
@@ -89,7 +108,11 @@ export const BAKERY = { x: 1420, y: 300, w: 170, h: 140 };
 export const BAKERY_IN = { x: 1390, y: 450, w: 90, h: 54 };
 export const BAKERY_OUT = { x: 1500, y: 450, w: 90, h: 54 };
 export const SILO = { x: 1140, y: 250, w: 70, h: 120 };
-export const UPGRADE_PAD = { x: 1048, y: 448 };
+export const OFFICE = { x: 1268, y: 258, w: 148, h: 118 };
+export const OFFICE_DROP = { x: 1254, y: 384, w: 168, h: 72 };
+export const WORKSHOP = { x: 708, y: 268, w: 132, h: 108 };
+export const WORKSHOP_PAD = { x: 774, y: 430 };
+export const UPGRADE_PAD = WORKSHOP_PAD;
 
 export const FIELD_DEFS: { id: string; crop: CropId; x: number; y: number; w: number; h: number; startUnlocked: boolean }[] = [
   { id: 'pelto-vehna-1', crop: 'vehna', x: 700, y: 620, w: 300, h: 230, startUnlocked: true },
@@ -108,8 +131,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Vehnäpelto',
       x: 1040,
       y: 560,
-      cost: 18,
-      remaining: 18,
+      cost: 72,
+      remaining: 72,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -124,13 +147,14 @@ export function createPads(): UnlockPad[] {
       detail: 'Sadonkorjaaja',
       x: 760,
       y: 500,
-      cost: 36,
-      remaining: 36,
+      cost: 140,
+      remaining: 140,
       unlocked: false,
       repeatable: true,
       level: 0,
       maxLevel: 4,
       requires: [],
+      minHarvest: STAFF_TOOL_LEVEL,
     },
     {
       id: 'unlock-ohra',
@@ -139,8 +163,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Arvokkaampi sato',
       x: 640,
       y: 880,
-      cost: 70,
-      remaining: 70,
+      cost: 180,
+      remaining: 180,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -155,8 +179,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Vehnä → jauho',
       x: 500,
       y: 540,
-      cost: 90,
-      remaining: 90,
+      cost: 240,
+      remaining: 240,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -170,13 +194,14 @@ export function createPads(): UnlockPad[] {
       detail: 'Kantaja',
       x: 760,
       y: 430,
-      cost: 80,
-      remaining: 80,
+      cost: 200,
+      remaining: 200,
       unlocked: false,
       repeatable: true,
       level: 0,
       maxLevel: 3,
       requires: ['unlock-renki'],
+      minHarvest: STAFF_TOOL_LEVEL,
     },
     {
       id: 'unlock-traktori',
@@ -185,8 +210,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Partioi peltoja',
       x: 1240,
       y: 500,
-      cost: 140,
-      remaining: 140,
+      cost: 340,
+      remaining: 340,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -200,8 +225,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Makea sato',
       x: 1460,
       y: 880,
-      cost: 160,
-      remaining: 160,
+      cost: 380,
+      remaining: 380,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -216,8 +241,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Jauho → leipä',
       x: 1500,
       y: 540,
-      cost: 180,
-      remaining: 180,
+      cost: 460,
+      remaining: 460,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -231,8 +256,8 @@ export function createPads(): UnlockPad[] {
       detail: '+arvo ja kantokyky',
       x: 1174,
       y: 400,
-      cost: 150,
-      remaining: 150,
+      cost: 420,
+      remaining: 420,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -246,8 +271,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Auringonkukka',
       x: 1060,
       y: 1180,
-      cost: 220,
-      remaining: 220,
+      cost: 540,
+      remaining: 540,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -262,8 +287,8 @@ export function createPads(): UnlockPad[] {
       detail: 'Leveä korjuu',
       x: 1240,
       y: 430,
-      cost: 260,
-      remaining: 260,
+      cost: 680,
+      remaining: 680,
       unlocked: false,
       repeatable: false,
       level: 0,
@@ -277,4 +302,6 @@ export const OBSTACLES = [
   { x: BARN.x, y: BARN.y, w: BARN.w, h: BARN.h },
   { x: MILL.x, y: MILL.y, w: MILL.w, h: MILL.h },
   { x: BAKERY.x, y: BAKERY.y, w: BAKERY.w, h: BAKERY.h },
+  { x: OFFICE.x, y: OFFICE.y, w: OFFICE.w, h: OFFICE.h },
+  { x: WORKSHOP.x, y: WORKSHOP.y, w: WORKSHOP.w, h: WORKSHOP.h },
 ];

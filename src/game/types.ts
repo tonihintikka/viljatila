@@ -72,6 +72,7 @@ export interface UnlockPad {
   maxLevel: number;
   requires: string[];
   fieldId?: string;
+  minHarvest?: number;
 }
 
 export interface Actor {
@@ -90,6 +91,9 @@ export interface Worker extends Actor {
   tx: number;
   ty: number;
   wait: number;
+  tired: boolean;
+  workCycles: number;
+  boost: number;
 }
 
 export interface Machine {
@@ -99,6 +103,9 @@ export interface Machine {
   angle: number;
   t: number;
   harvestCd: number;
+  needService: boolean;
+  serviceProgress: number;
+  workTime: number;
 }
 
 export interface Particle {
@@ -172,6 +179,7 @@ export interface Buyer {
   outfit: number;
   carrying: boolean;
   fromLeft: boolean;
+  rush?: boolean;
 }
 
 export interface MarketGood {
@@ -179,10 +187,35 @@ export interface MarketGood {
   age: number;
 }
 
+export interface RushOrder {
+  active: boolean;
+  item: ItemId;
+  needed: number;
+  delivered: number;
+  remaining: number;
+  duration: number;
+  bonus: number;
+  x: number;
+  y: number;
+}
+
+export type DutyKind = 'tired' | 'service' | 'rush' | 'cash' | 'office';
+
+export interface DutyMarker {
+  id: string;
+  kind: DutyKind;
+  x: number;
+  y: number;
+  icon: string;
+  label: string;
+  progress?: number;
+}
+
 export interface SaveData {
   version: 1;
   coins: number;
   cashPile: number;
+  carriedCash: number;
   upgrades: Upgrades;
   pads: Record<string, { remaining: number; unlocked: boolean; level: number }>;
   fields: Record<string, number[]>;
@@ -197,8 +230,12 @@ export interface SaveData {
 
 export interface HudSnapshot {
   coins: number;
+  carriedCash: number;
   carry: number;
   capacity: number;
   level: number;
   muted: boolean;
+  rushLabel: string;
+  rushProgress: number;
+  rushActive: boolean;
 }

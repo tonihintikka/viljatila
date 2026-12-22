@@ -4,6 +4,7 @@ import type { GameState } from '../state';
 import type { Buyer, BuyerKind } from '../types';
 import { burst, spawnFly } from './fx';
 import { farmLevel } from './progression';
+import { addCashToPile } from './treasury';
 
 export function updateMarket(state: GameState, dt: number): void {
   for (const good of state.marketStock) good.age += dt;
@@ -38,6 +39,10 @@ export function updateMarket(state: GameState, dt: number): void {
       buyer.phase = 'buy';
       buyer.wait = buyer.kind === 'asiakas' ? 0.45 : 0.9;
     } else if (buyer.phase === 'buy') {
+      if (buyer.rush && state.rush.active) {
+        buyer.wait = 0.4;
+        continue;
+      }
       buyer.wait -= dt;
       if (buyer.wait <= 0) {
         completeBuyerPurchase(state, buyer);
@@ -71,7 +76,7 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
   const bonusRate = buyer.kind === 'kuormaauto' ? 0.45 : buyer.kind === 'pakettiauto' ? 0.25 : 0;
   if (bonusRate > 0) {
     const bonus = Math.max(2, Math.round((loaded || take) * 2 * bonusRate * 4));
-    state.cashPile += bonus;
+    addCashToPile(state, bonus);
     spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, 0.4, 28);
     burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, '#2fbf5a', 10, 'coin');
     state.floaters.push({ x: buyer.x, y: buyer.y - 30, text: `+${bonus} €`, life: 1, color: '#9dffb0' });
@@ -82,8 +87,8 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
   state.audio.stack('cash');
 }
 
-export function spawnBuyer(state: GameState, kind: BuyerKind): void {
-  const fromLeft = state.nextBuyerId % 2 === 0;
+export function spawnBuyer(state: GameState, kind: BuyerKind, rush = false): void {
+  const fromLeft = rush ? false : state.nextBuyerId % 2 === 0;
   const start = fromLeft ? ROAD_LEFT : ROAD_RIGHT;
   state.buyers.push({
     id: state.nextBuyerId++,
@@ -93,9 +98,10 @@ export function spawnBuyer(state: GameState, kind: BuyerKind): void {
     facing: fromLeft ? 0 : Math.PI,
     phase: 'arrive',
     wait: 0,
-    outfit: state.nextBuyerId % 6,
+    outfit: rush ? 2 : state.nextBuyerId % 6,
     carrying: false,
     fromLeft,
+    rush,
   });
 }
 

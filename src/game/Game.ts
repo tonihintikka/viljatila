@@ -1,10 +1,12 @@
 import { GameAudio } from './audio';
-import { harvestIntervalFor, harvestRadiusFor, speedFor } from './config';
+import { CASH_PILE_CAP, WORKSHOP_PAD, capacityFor, harvestIntervalFor, harvestRadiusFor, speedFor } from './config';
 import { InputController } from './input';
+import { dist } from './math';
 import { GameRenderer } from './render3d';
 import { clearSave, loadSave, writeSave } from './save';
 import type { GameState } from './state';
-import { updateCashPickup, updateProcessors, updateSell, updateStations } from './systems/economy';
+import { emptyRush, rushLabel, updateDuties } from './systems/duties';
+import { updateProcessors, updateSell, updateStations } from './systems/economy';
 import { updateFx } from './systems/fx';
 import { buildFields, updateCrops, updateHarvest } from './systems/harvest';
 import { spawnBuyer, updateMarket } from './systems/market';
@@ -18,6 +20,7 @@ import {
   nextPad,
   updatePads,
 } from './systems/progression';
+import { updateCashPickup, updateOfficeDeposit } from './systems/treasury';
 import { updateMachines, updateWorkers } from './systems/workers';
 import type { BuyerKind, SaveData } from './types';
 import { GameUI } from './ui';
@@ -45,7 +48,7 @@ export class Game {
         y: save.player.y,
         facing: 0,
         carry: [...save.carry],
-        capacity: 20,
+        capacity: capacityFor(save.upgrades.capacity, false),
         swing: 0,
         harvestCd: 0,
       },
@@ -62,21 +65,29 @@ export class Game {
       mill: { ...save.mill },
       bakery: { ...save.bakery },
       coins: Number.isFinite(save.coins) ? Math.max(0, save.coins) : 0,
-      cashPile: Number.isFinite(save.cashPile) ? Math.max(0, save.cashPile) : 0,
+      cashPile: Number.isFinite(save.cashPile) ? Math.max(0, Math.min(CASH_PILE_CAP, save.cashPile)) : 0,
+      carriedCash: Number.isFinite(save.carriedCash) ? Math.max(0, save.carriedCash) : 0,
       sellCd: 0,
       depositCd: 0,
       padPayCd: 0,
       cashCd: 0,
+      officeCd: 0,
       customerCd: 0.6,
       vanCd: 4,
       truckCd: 7,
+      rushCd: 14,
+      cashWarnCd: 0,
+      workshopArmed: false,
       nextWorkerId: 1,
       nextFlyId: 1,
       nextBuyerId: 1,
       persistEnabled: true,
+      rush: emptyRush(),
+      duties: [],
       audio,
       ui: this.ui,
       persist: () => this.persist(),
+      openWorkshop: () => this.openWorkshop(),
     };
     buildFields(this.state);
     createWorldPads(this.state);
@@ -115,10 +126,7 @@ export class Game {
       state.audio.setMuted(state.save.muted);
       this.persist();
     });
-    document.getElementById('btn-upgrades')!.addEventListener('click', () => {
-      this.ui.renderUpgrades(state.save.upgrades, state.coins, (id) => buyUpgrade(state, id));
-      this.ui.open('modal-upgrades');
-    });
+    document.getElementById('btn-upgrades')!.addEventListener('click', () => this.openWorkshop());
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       document.getElementById('reset-confirm')!.hidden = true;
       this.ui.open('modal-settings');
@@ -138,31 +146,47 @@ export class Game {
     window.addEventListener('pointerdown', unlockAudio, { once: true });
   }
 
+  private openWorkshop(): void {
+    const state = this.state;
+    this.ui.renderUpgrades(state.save.upgrades, state.coins, (id) => buyUpgrade(state, id));
+    this.ui.open('modal-upgrades');
+  }
+
   private update(dt: number): void {
     const state = this.state;
     this.time += dt;
     this.input.enabled = !this.ui.modalOpen;
     this.input.updateFromKeys();
     this.updatePlayer(dt);
+    this.updateWorkshopPad();
     updateCrops(state, dt);
     updateHarvest(state, state.player, dt, harvestRadiusFor(state.save.upgrades.harvest), harvestIntervalFor(state.save.upgrades.harvest));
     updateSell(state, state.player, dt, true);
     updateCashPickup(state, dt);
+    updateOfficeDeposit(state, dt);
     updateStations(state, dt);
     updatePads(state, dt);
     updateWorkers(state, dt);
     updateMachines(state, dt);
     updateProcessors(state, dt);
     updateMarket(state, dt);
+    updateDuties(state, dt);
     updateFx(state, dt);
     this.ui.updateHud({
       coins: state.coins,
+      carriedCash: state.carriedCash,
       carry: state.player.carry.length,
       capacity: state.player.capacity,
       level: farmLevel(state),
       muted: state.save.muted,
+      rushLabel: rushLabel(state),
+      rushProgress:
+        state.rush.active && state.rush.needed > 0
+          ? Math.min(1, state.rush.delivered / state.rush.needed)
+          : 0,
+      rushActive: state.rush.active,
     });
-    if (state.player.carry.length > 0 || state.coins > 0 || state.cashPile > 0) {
+    if (state.player.carry.length > 0 || state.coins > 0 || state.cashPile > 0 || state.carriedCash > 0) {
       state.save.tutorialDone = true;
       this.ui.hideHint();
     }
@@ -171,6 +195,18 @@ export class Game {
       this.persist();
       this.saveCd = 2.2;
     }
+  }
+
+  private updateWorkshopPad(): void {
+    const state = this.state;
+    const near = dist(state.player.x, state.player.y, WORKSHOP_PAD.x, WORKSHOP_PAD.y) < 42;
+    if (!near) {
+      state.workshopArmed = false;
+      return;
+    }
+    if (state.workshopArmed || this.ui.modalOpen) return;
+    state.workshopArmed = true;
+    this.openWorkshop();
   }
 
   private updatePlayer(dt: number): void {
@@ -194,6 +230,7 @@ export class Game {
       ...state.save,
       coins: state.coins,
       cashPile: state.cashPile,
+      carriedCash: state.carriedCash,
       pads,
       fields,
       mill: { ...state.mill },
@@ -235,6 +272,10 @@ export class Game {
       nextPad: nextPad(state),
       cashPile: state.cashPile,
       coins: state.coins,
+      carriedCash: state.carriedCash,
+      harvestLevel: state.save.upgrades.harvest,
+      duties: state.duties,
+      rush: state.rush,
       canvasW: window.innerWidth,
       canvasH: window.innerHeight,
     });
@@ -246,13 +287,25 @@ export class Game {
       snapshot: () => ({
         coins: state.coins,
         cashPile: state.cashPile,
+        carriedCash: state.carriedCash,
         carry: state.player.carry.length,
         items: [...state.player.carry],
         capacity: state.player.capacity,
+        harvestLevel: state.save.upgrades.harvest,
         player: { x: state.player.x, y: state.player.y },
-        pads: state.pads.map((p) => ({ id: p.id, remaining: p.remaining, unlocked: p.unlocked, level: p.level })),
+        pads: state.pads.map((p) => ({
+          id: p.id,
+          remaining: p.remaining,
+          unlocked: p.unlocked,
+          level: p.level,
+          minHarvest: p.minHarvest ?? 0,
+        })),
         fields: state.fields.map((f) => ({ id: f.id, unlocked: f.unlocked })),
-        buyers: state.buyers.map((b) => ({ id: b.id, kind: b.kind, phase: b.phase, x: b.x, y: b.y })),
+        buyers: state.buyers.map((b) => ({ id: b.id, kind: b.kind, phase: b.phase, x: b.x, y: b.y, rush: Boolean(b.rush) })),
+        workers: state.workers.map((w) => ({ id: w.id, kind: w.kind, tired: w.tired, x: w.x, y: w.y })),
+        machines: state.machines.map((m) => ({ kind: m.kind, needService: m.needService, x: m.x, y: m.y })),
+        rush: { ...state.rush },
+        duties: state.duties.map((d) => ({ id: d.id, kind: d.kind, label: d.label })),
         marketStock: state.marketStock.length,
         farmLevel: farmLevel(state),
       }),
@@ -261,6 +314,24 @@ export class Game {
       },
       giveCashPile: (n: number) => {
         state.cashPile += n;
+      },
+      giveCarriedCash: (n: number) => {
+        state.carriedCash += n;
+      },
+      setHarvest: (level: number) => {
+        state.save.upgrades.harvest = Math.max(0, Math.min(3, Math.floor(level)));
+      },
+      tireWorker: () => {
+        const worker = state.workers[0];
+        if (worker) worker.tired = true;
+      },
+      serviceMachine: () => {
+        const machine = state.machines[0];
+        if (machine) machine.needService = true;
+      },
+      startRush: () => {
+        state.rushCd = 0;
+        state.save.tutorialDone = true;
       },
       teleport: (x: number, y: number) => {
         state.player.x = x;

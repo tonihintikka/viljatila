@@ -1,6 +1,15 @@
 import * as THREE from 'three';
-import { CASH_PAD, ITEMS, wx, wz } from '../config';
-import { MAT, bundleGeometry, cashGeometry, makeCharacter, makeCombine, makeTractor, updateLabelSprite } from '../models';
+import { CASH_PAD, CASH_PILE_CAP, ITEMS, wx, wz } from '../config';
+import {
+  MAT,
+  bundleGeometry,
+  cashGeometry,
+  makeCharacter,
+  makeCombine,
+  makeHarvestTool,
+  makeTractor,
+  updateLabelSprite,
+} from '../models';
 import type { Actor } from '../types';
 import { disposeRig, dummy, itemKind, tint } from './gfx';
 import type { RenderState } from './types';
@@ -17,7 +26,7 @@ export class ActorView {
   private lastFacing = 0;
 
   constructor(scene: THREE.Scene) {
-    this.playerRig = makeCharacter('johtaja');
+    this.playerRig = makeCharacter('johtaja', 0);
     this.playerRig.scale.setScalar(1.12);
     scene.add(this.playerRig);
 
@@ -59,7 +68,8 @@ export class ActorView {
   }
 
   updateCharacters(state: RenderState): void {
-    this.placeActor(this.playerRig, state.player, state.time, true, state.coins);
+    this.syncPlayerTool(state.harvestLevel);
+    this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash);
     for (const worker of state.workers) {
       const rig = this.workerRigs.get(worker.id);
       if (rig) this.placeActor(rig, worker, state.time, false, 0);
@@ -69,9 +79,15 @@ export class ActorView {
   updateCash(state: RenderState, world: WorldView): void {
     const label = world.cashPadRig.getObjectByName('label') as THREE.Sprite | undefined;
     if (label) {
-      updateLabelSprite(label, 'Kassa', state.cashPile > 0 ? `${Math.floor(state.cashPile)} €` : 'Rahapino');
+      const full = state.cashPile >= CASH_PILE_CAP * 0.82;
+      updateLabelSprite(
+        label,
+        full ? 'Kassa täynnä!' : 'Kassa',
+        state.cashPile > 0 ? `${Math.floor(state.cashPile)} / ${CASH_PILE_CAP} €` : 'Rahapino',
+      );
     }
-    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(state.cashPile / 2)));
+    const fill = Math.min(1, state.cashPile / Math.max(1, CASH_PILE_CAP));
+    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(fill * 64)));
     const cols = 4;
     for (let i = 0; i < 64; i++) {
       if (i >= bundles) {
@@ -150,7 +166,16 @@ export class ActorView {
     }
   }
 
-  private placeActor(rig: THREE.Group, actor: Actor, time: number, isPlayer: boolean, coins: number): void {
+  private syncPlayerTool(level: number): void {
+    const current = this.playerRig.getObjectByName('tool');
+    const tier = Math.max(0, Math.min(3, Math.floor(level)));
+    if (current && current.userData.tier === tier) return;
+    if (current) this.playerRig.remove(current);
+    const tool = makeHarvestTool(tier);
+    this.playerRig.add(tool);
+  }
+
+  private placeActor(rig: THREE.Group, actor: Actor, time: number, isPlayer: boolean, carriedCash: number): void {
     const moving = Math.hypot(actor.x - (rig.userData.lx ?? actor.x), actor.y - (rig.userData.ly ?? actor.y)) > 0.4;
     rig.userData.lx = actor.x;
     rig.userData.ly = actor.y;
@@ -173,7 +198,7 @@ export class ActorView {
     const stack = rig.getObjectByName('stack') as THREE.Group | undefined;
     const cashStack = rig.getObjectByName('cashStack') as THREE.Group | undefined;
     if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 16 : 8);
-    if (cashStack && isPlayer) this.rebuildCashCarry(cashStack, coins);
+    if (cashStack && isPlayer) this.rebuildCashCarry(cashStack, carriedCash);
 
     if (isPlayer) {
       const turn = actor.facing - this.lastFacing;
@@ -225,8 +250,8 @@ export class ActorView {
     }
   }
 
-  private rebuildCashCarry(group: THREE.Group, coins: number): void {
-    const n = coins <= 0 ? 0 : Math.min(8, Math.max(1, Math.floor(coins / 8)));
+  private rebuildCashCarry(group: THREE.Group, carriedCash: number): void {
+    const n = carriedCash <= 0 ? 0 : Math.min(10, Math.max(1, Math.ceil(carriedCash / 6)));
     while (group.children.length > n) {
       const child = group.children.pop();
       if (child) {

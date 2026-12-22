@@ -10,9 +10,13 @@ import {
   MILL,
   MILL_IN,
   MILL_OUT,
+  OFFICE,
+  OFFICE_DROP,
   ROAD,
   SELL_ZONE,
   SILO,
+  WORKSHOP,
+  WORKSHOP_PAD,
   WORLD,
   WORLD_SCALE,
   wx,
@@ -27,11 +31,13 @@ import {
   makeCashPad,
   makeFencePost,
   makeMill,
+  makeOffice,
   makeRock,
   makeScenicWindmill,
   makeSilo,
   makeStationPad,
   makeTree,
+  makeWorkshop,
   updateLabelSprite,
 } from '../models';
 import { makeStationLabel, setGhost } from './gfx';
@@ -42,6 +48,8 @@ export class WorldView {
   readonly bakeryRig: THREE.Group;
   readonly siloRig: THREE.Group;
   readonly cashPadRig: THREE.Group;
+  readonly officeRig: THREE.Group;
+  readonly workshopRig: THREE.Group;
   readonly scenicMill: THREE.Group;
   readonly cropMeshes = new Map<string, THREE.InstancedMesh>();
   readonly fieldPlots = new Map<string, THREE.Mesh>();
@@ -63,8 +71,10 @@ export class WorldView {
     this.bakeryRig = makeBakery();
     this.siloRig = makeSilo();
     this.cashPadRig = makeCashPad();
+    this.officeRig = makeOffice();
+    this.workshopRig = makeWorkshop();
     this.scenicMill = makeScenicWindmill();
-    scene.add(this.millRig, this.bakeryRig, this.siloRig, this.cashPadRig, this.scenicMill);
+    scene.add(this.millRig, this.bakeryRig, this.siloRig, this.cashPadRig, this.officeRig, this.workshopRig, this.scenicMill);
 
     this.millInPad = makeStationPad(0xf4ead0);
     this.millOutPad = makeStationPad(0xf3efe2);
@@ -216,6 +226,22 @@ export class WorldView {
     this.bakeryRig.position.set(wx(BAKERY.x + BAKERY.w / 2), 0, wz(BAKERY.y + BAKERY.h / 2));
     this.siloRig.position.set(wx(SILO.x + SILO.w / 2), 0, wz(SILO.y + SILO.h / 2));
     this.cashPadRig.position.set(wx(CASH_PAD.x + CASH_PAD.w / 2), 0, wz(CASH_PAD.y + CASH_PAD.h / 2));
+    this.officeRig.position.set(wx(OFFICE.x + OFFICE.w / 2), 0, wz(OFFICE.y + OFFICE.h / 2));
+    this.workshopRig.position.set(wx(WORKSHOP.x + WORKSHOP.w / 2), 0, wz(WORKSHOP.y + WORKSHOP.h / 2));
+
+    const officeDrop = makeStationPad(0x2fbf5a);
+    officeDrop.scale.set(OFFICE_DROP.w / 90, 1, OFFICE_DROP.h / 54);
+    officeDrop.position.set(wx(OFFICE_DROP.x + OFFICE_DROP.w / 2), 0.05, wz(OFFICE_DROP.y + OFFICE_DROP.h / 2));
+    const officeLabel = makeStationLabel('Talleta rahat');
+    officeLabel.position.set(wx(OFFICE_DROP.x + OFFICE_DROP.w / 2), 1.3, wz(OFFICE_DROP.y + OFFICE_DROP.h / 2));
+    scene.add(officeDrop, officeLabel);
+
+    const workshopPad = makeStationPad(0xd9a441);
+    workshopPad.scale.set(1.35, 1, 1.2);
+    workshopPad.position.set(wx(WORKSHOP_PAD.x), 0.05, wz(WORKSHOP_PAD.y));
+    const workshopLabel = makeStationLabel('Työkalupaja');
+    workshopLabel.position.set(wx(WORKSHOP_PAD.x), 1.35, wz(WORKSHOP_PAD.y));
+    scene.add(workshopPad, workshopLabel);
 
     this.placeStation(this.millInPad, this.millInLabel, MILL_IN);
     this.placeStation(this.millOutPad, this.millOutLabel, MILL_OUT);
