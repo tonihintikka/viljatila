@@ -158,6 +158,89 @@ export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja'): THREE.G
 
   g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, rack, stack, cashStack, tool);
   g.userData.kind = kind;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = false;
+  });
+  return g;
+}
+
+const CUSTOMER_OUTFITS = [0xc45c4a, 0x3d6ea8, 0xd4a017, 0x6b4c9a, 0x2f8f7a, 0xc46b2c];
+
+export function makeCustomer(outfit: number): THREE.Group {
+  const g = new THREE.Group();
+  const cloth = lambert(CUSTOMER_OUTFITS[outfit % CUSTOMER_OUTFITS.length]);
+  const leftLeg = mesh(new THREE.CapsuleGeometry(0.08, 0.26, 3, 6), lambert(0x3b2a1a), -0.11, 0.26, 0);
+  const rightLeg = mesh(new THREE.CapsuleGeometry(0.08, 0.26, 3, 6), lambert(0x3b2a1a), 0.11, 0.26, 0);
+  leftLeg.name = 'leftLeg';
+  rightLeg.name = 'rightLeg';
+  const torso = mesh(new THREE.CapsuleGeometry(0.24, 0.34, 4, 8), cloth, 0, 0.72, 0);
+  const head = mesh(new THREE.SphereGeometry(0.2, 8, 7), MAT.skin, 0, 1.14, 0);
+  const hair = mesh(new THREE.SphereGeometry(0.18, 7, 6), lambert(outfit % 2 === 0 ? 0x3b2a1a : 0xc4a574), 0, 1.26, 0);
+  const leftArm = mesh(new THREE.CapsuleGeometry(0.06, 0.26, 3, 6), cloth, -0.3, 0.76, 0);
+  const rightArm = mesh(new THREE.CapsuleGeometry(0.06, 0.26, 3, 6), cloth, 0.3, 0.76, 0);
+  leftArm.name = 'leftArm';
+  rightArm.name = 'rightArm';
+  const bag = mesh(new THREE.BoxGeometry(0.22, 0.26, 0.14), lambert(0xc4a574), 0.28, 0.62, 0.08);
+  bag.name = 'bag';
+  bag.visible = false;
+  g.add(leftLeg, rightLeg, torso, head, hair, leftArm, rightArm, bag);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = true;
+  });
+  return g;
+}
+
+export function makeVan(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(1.5, 0.85, 2.8), lambert(0x3d6ea8), 0, 0.85, 0);
+  const cab = mesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), lambert(0x2c3e50), 0, 1.35, 0.85);
+  const bed = mesh(new THREE.BoxGeometry(1.35, 0.18, 1.3), MAT.woodLight, 0, 0.95, -0.7);
+  bed.name = 'bed';
+  const cargo = new THREE.Group();
+  cargo.name = 'cargo';
+  cargo.position.set(0, 1.15, -0.7);
+  for (const [x, z] of [
+    [-0.7, 0.85],
+    [0.7, 0.85],
+    [-0.7, -0.9],
+    [0.7, -0.9],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8), MAT.tire, x, 0.28, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(body, cab, bed, cargo);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = o.material !== MAT.tire && o.material !== MAT.woodLight;
+  });
+  return g;
+}
+
+export function makeTruck(): THREE.Group {
+  const g = new THREE.Group();
+  const cab = mesh(new THREE.BoxGeometry(1.7, 1.15, 1.2), lambert(0xc45c4a), 0, 1.15, 1.35);
+  const box = mesh(new THREE.BoxGeometry(1.85, 1.35, 2.8), lambert(0xf4ead0), 0, 1.25, -0.55);
+  const cargo = new THREE.Group();
+  cargo.name = 'cargo';
+  cargo.position.set(0, 1.15, -0.4);
+  for (const [x, z] of [
+    [-0.85, 1.25],
+    [0.85, 1.25],
+    [-0.85, -0.2],
+    [0.85, -0.2],
+    [-0.85, -1.35],
+    [0.85, -1.35],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8), MAT.tire, x, 0.34, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(cab, box, cargo);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = o.material !== MAT.tire;
+  });
   return g;
 }
 

@@ -158,6 +158,27 @@ export interface PopFx {
   t: number;
 }
 
+export type BuyerKind = 'asiakas' | 'pakettiauto' | 'kuormaauto';
+export type BuyerPhase = 'arrive' | 'buy' | 'depart';
+
+export interface Buyer {
+  id: number;
+  kind: BuyerKind;
+  x: number;
+  y: number;
+  facing: number;
+  phase: BuyerPhase;
+  wait: number;
+  outfit: number;
+  carrying: boolean;
+  fromLeft: boolean;
+}
+
+export interface MarketGood {
+  item: ItemId;
+  age: number;
+}
+
 export interface SaveData {
   version: 1;
   coins: number;

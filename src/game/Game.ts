@@ -5,6 +5,10 @@ import {
   CASH_PAD,
   CASH_PICKUP_RADIUS,
   CROPS,
+  LOADING_BAY,
+  MARKET_STAND,
+  ROAD_LEFT,
+  ROAD_RIGHT,
   FIELD_DEFS,
   ITEMS,
   MILL_IN,
@@ -26,11 +30,14 @@ import { GameRenderer } from './render3d';
 import { clearSave, loadSave, writeSave } from './save';
 import type {
   Actor,
+  Buyer,
+  BuyerKind,
   Field,
   Floater,
   FlyFx,
   ItemId,
   Machine,
+  MarketGood,
   Particle,
   PopFx,
   Processor,
@@ -75,6 +82,12 @@ export class Game {
   private player: Actor;
   private workers: Worker[] = [];
   private machines: Machine[] = [];
+  private buyers: Buyer[] = [];
+  private marketStock: MarketGood[] = [];
+  private customerCd = 0.6;
+  private vanCd = 4;
+  private truckCd = 7;
+  private nextBuyerId = 1;
   private fields: Field[] = [];
   private pads: UnlockPad[] = [];
   private particles: Particle[] = [];
@@ -226,6 +239,7 @@ export class Game {
     this.updateWorkers(dt);
     this.updateMachines(dt);
     this.updateProcessors(dt);
+    this.updateMarket(dt);
     this.updateFx(dt);
     this.ui.updateHud({
       coins: this.coins,
@@ -247,12 +261,27 @@ export class Game {
 
   private updatePlayer(dt: number): void {
     const speed = speedFor(this.save.upgrades.speed);
-    const mx = this.input.move.x;
-    const my = this.input.move.y;
-    if (mx !== 0 || my !== 0) this.player.facing = Math.atan2(my, mx);
-    this.moveActor(this.player, mx * speed * dt, my * speed * dt);
+    const move = this.cameraRelativeMove(this.input.move.x, this.input.move.y);
+    if (move.x !== 0 || move.y !== 0) this.player.facing = Math.atan2(move.y, move.x);
+    this.moveActor(this.player, move.x * speed * dt, move.y * speed * dt);
     this.player.swing = Math.max(0, this.player.swing - dt * 4);
     this.player.harvestCd = Math.max(0, this.player.harvestCd - dt);
+  }
+
+  private cameraRelativeMove(mx: number, my: number): { x: number; y: number } {
+    if (mx === 0 && my === 0) return { x: 0, y: 0 };
+    const lookX = -0.4;
+    const lookY = -0.62;
+    const lookLen = Math.hypot(lookX, lookY);
+    const fx = lookX / lookLen;
+    const fy = lookY / lookLen;
+    const rx = -fy;
+    const ry = fx;
+    const x = rx * mx + fx * -my;
+    const y = ry * mx + fy * -my;
+    const len = Math.hypot(x, y) || 1;
+    const mag = Math.min(1, Math.hypot(mx, my));
+    return { x: (x / len) * mag, y: (y / len) * mag };
   }
 
   private moveActor(actor: Actor, dx: number, dy: number): void {
@@ -317,6 +346,7 @@ export class Game {
     const item = actor.carry.pop();
     if (!item) return;
     const value = this.itemValue(item);
+    this.marketStock.push({ item, age: 0 });
     this.cashPile += value;
     this.spawnFly('item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 20, 0.28, 18, item);
     this.spawnFly(
@@ -640,6 +670,116 @@ export class Game {
     }
   }
 
+  private updateMarket(dt: number): void {
+    for (const good of this.marketStock) good.age += dt;
+    this.customerCd -= dt;
+    this.vanCd -= dt;
+    this.truckCd -= dt;
+    const busyVehicle = this.buyers.some((b) => b.kind !== 'asiakas');
+    if (this.customerCd <= 0 && this.buyers.filter((b) => b.kind === 'asiakas').length < 3) {
+      this.spawnBuyer('asiakas');
+      this.customerCd = this.marketStock.length > 0 ? 1.5 : 3.4;
+    }
+    if (!busyVehicle && this.vanUnlocked() && this.vanCd <= 0) {
+      this.spawnBuyer('pakettiauto');
+      this.vanCd = 9.5;
+    }
+    if (!busyVehicle && this.truckUnlocked() && this.truckCd <= 0) {
+      this.spawnBuyer('kuormaauto');
+      this.truckCd = 13;
+    }
+
+    for (const buyer of this.buyers) {
+      const target = this.buyerTarget(buyer);
+      const dx = target.x - buyer.x;
+      const dy = target.y - buyer.y;
+      const d = Math.hypot(dx, dy);
+      const speed = buyer.kind === 'asiakas' ? 128 : buyer.kind === 'pakettiauto' ? 168 : 142;
+      if (d > 6) {
+        buyer.facing = Math.atan2(dy, dx);
+        buyer.x += (dx / d) * speed * dt;
+        buyer.y += (dy / d) * speed * dt;
+      } else if (buyer.phase === 'arrive') {
+        buyer.phase = 'buy';
+        buyer.wait = buyer.kind === 'asiakas' ? 0.45 : 0.9;
+      } else if (buyer.phase === 'buy') {
+        buyer.wait -= dt;
+        if (buyer.wait <= 0) {
+          this.completeBuyerPurchase(buyer);
+          buyer.phase = 'depart';
+          buyer.carrying = true;
+        }
+      }
+    }
+
+    this.buyers = this.buyers.filter((buyer) => {
+      if (buyer.phase !== 'depart') return true;
+      const exit = buyer.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+      return dist(buyer.x, buyer.y, exit.x, exit.y) > 18;
+    });
+    this.marketStock = this.marketStock.filter((good) => good.age < 2.4);
+  }
+
+  private buyerTarget(buyer: Buyer): { x: number; y: number } {
+    if (buyer.phase === 'depart') return buyer.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+    if (buyer.kind === 'asiakas') return MARKET_STAND;
+    return LOADING_BAY;
+  }
+
+  private completeBuyerPurchase(buyer: Buyer): void {
+    const take = buyer.kind === 'kuormaauto' ? 8 : buyer.kind === 'pakettiauto' ? 5 : 1;
+    let loaded = 0;
+    while (loaded < take && this.marketStock.length > 0) {
+      this.marketStock.shift();
+      loaded += 1;
+    }
+    const bonusRate = buyer.kind === 'kuormaauto' ? 0.45 : buyer.kind === 'pakettiauto' ? 0.25 : 0;
+    if (bonusRate > 0) {
+      const bonus = Math.max(2, Math.round((loaded || take) * 2 * bonusRate * 4));
+      this.cashPile += bonus;
+      this.spawnFly('cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, 0.4, 28);
+      this.burst(CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, '#2fbf5a', 10, 'coin');
+      this.floaters.push({ x: buyer.x, y: buyer.y - 30, text: `+${bonus} €`, life: 1, color: '#9dffb0' });
+    } else {
+      this.spawnFly('cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, 0.32, 20);
+      this.burst(buyer.x, buyer.y, '#2fbf5a', 4, 'coin');
+    }
+    this.audio.stack('cash');
+  }
+
+  private spawnBuyer(kind: BuyerKind): void {
+    const fromLeft = this.nextBuyerId % 2 === 0;
+    const start = fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+    this.buyers.push({
+      id: this.nextBuyerId++,
+      kind,
+      x: start.x,
+      y: start.y,
+      facing: fromLeft ? 0 : Math.PI,
+      phase: 'arrive',
+      wait: 0,
+      outfit: this.nextBuyerId % 6,
+      carrying: false,
+      fromLeft,
+    });
+  }
+
+  private vanUnlocked(): boolean {
+    return (
+      this.farmLevel() >= 2 ||
+      Boolean(this.pads.find((p) => p.id === 'unlock-mylly')?.unlocked) ||
+      Boolean(this.fields.find((f) => f.id === 'pelto-vehna-2')?.unlocked)
+    );
+  }
+
+  private truckUnlocked(): boolean {
+    return (
+      this.farmLevel() >= 4 ||
+      this.bakery.unlocked ||
+      this.machines.length > 0
+    );
+  }
+
   private updateProcessors(dt: number): void {
     if (this.mill.unlocked && this.mill.input > 0 && this.mill.output < 40) {
       this.mill.timer += dt;
@@ -816,6 +956,8 @@ export class Game {
       floaters: this.floaters,
       flies: this.flies,
       pops: this.pops,
+      buyers: this.buyers,
+      marketStock: this.marketStock.length,
       millUnlocked: this.mill.unlocked,
       bakeryUnlocked: this.bakery.unlocked,
       siloUnlocked: Boolean(this.pads.find((p) => p.id === 'unlock-silo')?.unlocked),
@@ -842,6 +984,9 @@ export class Game {
         player: { x: this.player.x, y: this.player.y },
         pads: this.pads.map((p) => ({ id: p.id, remaining: p.remaining, unlocked: p.unlocked, level: p.level })),
         fields: this.fields.map((f) => ({ id: f.id, unlocked: f.unlocked })),
+        buyers: this.buyers.map((b) => ({ id: b.id, kind: b.kind, phase: b.phase, x: b.x, y: b.y })),
+        marketStock: this.marketStock.length,
+        farmLevel: this.farmLevel(),
       }),
       giveCoins: (n: number) => {
         this.coins += n;
@@ -852,6 +997,28 @@ export class Game {
       teleport: (x: number, y: number) => {
         this.player.x = x;
         this.player.y = y;
+      },
+      spawnBuyer: (kind: BuyerKind) => {
+        this.spawnBuyer(kind);
+      },
+      unlockVan: () => {
+        const field = this.fields.find((f) => f.id === 'pelto-vehna-2');
+        if (field) field.unlocked = true;
+        const pad = this.pads.find((p) => p.id === 'unlock-vehna-2');
+        if (pad) {
+          pad.unlocked = true;
+          pad.level = 1;
+          pad.remaining = 0;
+        }
+      },
+      unlockTruck: () => {
+        this.bakery.unlocked = true;
+        const pad = this.pads.find((p) => p.id === 'unlock-leipomo');
+        if (pad) {
+          pad.unlocked = true;
+          pad.level = 1;
+          pad.remaining = 0;
+        }
       },
     };
     (window as unknown as { __viljatila: typeof api }).__viljatila = api;
