@@ -5,7 +5,9 @@ import type {
   Field,
   Floater,
   FlyFx,
+  ItemId,
   Machine,
+  NextGoal,
   Particle,
   PopFx,
   RushOrder,
@@ -21,7 +23,9 @@ export interface RenderState {
   machines: Machine[];
   buyers: Buyer[];
   marketStock: number;
-  marketGoods: import('../types').ItemId[];
+  marketGoods: ItemId[];
+  shopGoods: ItemId[];
+  exportGoods: ItemId[];
   capacityLevel: number;
   fields: Field[];
   pads: UnlockPad[];
@@ -31,12 +35,32 @@ export interface RenderState {
   pops: PopFx[];
   millUnlocked: boolean;
   bakeryUnlocked: boolean;
+  oilUnlocked: boolean;
+  brewUnlocked: boolean;
+  shopUnlocked: boolean;
+  exportUnlocked: boolean;
   siloUnlocked: boolean;
   millInput: number;
   millOutput: number;
   bakeryInput: number;
   bakeryOutput: number;
+  oilInput: number;
+  oilOutput: number;
+  brewInput: number;
+  brewOutput: number;
+  shopStock: number;
+  millLevel: number;
+  bakeryLevel: number;
+  oilLevel: number;
+  brewLevel: number;
+  shopLevel: number;
+  exportLevel: number;
+  landWest: boolean;
+  landSouth: boolean;
+  landExport: boolean;
+  exportLabel: string;
   nextPad: UnlockPad | null;
+  nextGoal: NextGoal | null;
   cashPile: number;
   coins: number;
   carriedCash: number;

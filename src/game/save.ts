@@ -1,5 +1,14 @@
-import { ITEMS, SAVE_KEY, UPGRADE_INFO, createPads } from './config';
-import type { ItemId, SaveData, UpgradeId, Upgrades } from './types';
+import { ITEMS, SAVE_KEY, UPGRADE_INFO, createPads, emptyLicenses } from './config';
+import type {
+  ExportState,
+  ItemId,
+  Licenses,
+  Processor,
+  SaveData,
+  ShopState,
+  UpgradeId,
+  Upgrades,
+} from './types';
 
 function sanitizeCarry(value: unknown): ItemId[] {
   if (!Array.isArray(value)) return [];
@@ -22,8 +31,8 @@ function sanitizeLevel(value: unknown, max: number): number {
 
 function sanitizeUpgrades(value: unknown): Upgrades {
   const src = value && typeof value === 'object' ? (value as Partial<Upgrades>) : {};
-  const ids: UpgradeId[] = ['capacity', 'speed', 'harvest', 'workerSpeed'];
   const upgrades = { capacity: 0, speed: 0, harvest: 0, workerSpeed: 0 };
+  const ids: UpgradeId[] = ['capacity', 'speed', 'harvest', 'workerSpeed'];
   for (const id of ids) upgrades[id] = sanitizeLevel(src[id], UPGRADE_INFO[id].max);
   return upgrades;
 }
@@ -46,14 +55,73 @@ function sanitizePads(value: unknown): SaveData['pads'] {
   return pads;
 }
 
-function sanitizeProcessor(value: unknown, fallback: SaveData['mill']): SaveData['mill'] {
-  const src = value && typeof value === 'object' ? (value as Partial<SaveData['mill']>) : {};
+function emptyProcessor(): Processor {
+  return { unlocked: false, input: 0, output: 0, timer: 0, level: 1 };
+}
+
+function sanitizeProcessor(value: unknown, fallback: Processor): Processor {
+  const src = value && typeof value === 'object' ? (value as Partial<Processor>) : {};
   return {
     unlocked: Boolean(src.unlocked ?? fallback.unlocked),
     input: sanitizeCashPile(src.input),
     output: sanitizeCashPile(src.output),
     timer: sanitizeMoney(src.timer),
+    level: Math.max(1, sanitizeLevel(src.level ?? fallback.level, 5) || 1),
   };
+}
+
+function emptyShop(): ShopState {
+  return { unlocked: false, stock: {}, level: 1 };
+}
+
+function sanitizeShop(value: unknown): ShopState {
+  const src = value && typeof value === 'object' ? (value as Partial<ShopState>) : {};
+  const stock: ShopState['stock'] = {};
+  if (src.stock && typeof src.stock === 'object') {
+    for (const [key, amount] of Object.entries(src.stock)) {
+      if (key in ITEMS) stock[key as ItemId] = sanitizeCashPile(amount);
+    }
+  }
+  return {
+    unlocked: Boolean(src.unlocked),
+    stock,
+    level: Math.max(1, sanitizeLevel(src.level ?? 1, 5) || 1),
+  };
+}
+
+function emptyExport(): ExportState {
+  return { unlocked: false, level: 1, needs: [], cooldown: 0, ready: false };
+}
+
+function sanitizeExport(value: unknown): ExportState {
+  const src = value && typeof value === 'object' ? (value as Partial<ExportState>) : {};
+  const needs = Array.isArray(src.needs)
+    ? src.needs
+        .filter((need) => need && typeof need.item === 'string' && need.item in ITEMS)
+        .map((need) => ({
+          item: need.item,
+          needed: Math.max(1, sanitizeCashPile(need.needed) || 1),
+          delivered: sanitizeCashPile(need.delivered),
+        }))
+    : [];
+  return {
+    unlocked: Boolean(src.unlocked),
+    level: Math.max(1, sanitizeLevel(src.level ?? 1, 5) || 1),
+    needs,
+    cooldown: sanitizeMoney(src.cooldown),
+    ready: Boolean(src.ready),
+  };
+}
+
+function sanitizeLicenses(value: unknown): Licenses {
+  const src = value && typeof value === 'object' ? (value as Partial<Licenses>) : {};
+  const licenses = emptyLicenses();
+  licenses.lahiruoka = sanitizeLevel(src.lahiruoka, 1);
+  licenses.luomu = sanitizeLevel(src.luomu, 1);
+  licenses.vienti = sanitizeLevel(src.vienti, 1);
+  licenses.jakelu = sanitizeLevel(src.jakelu, 1);
+  licenses.imperiumi = sanitizeLevel(src.imperiumi, 99);
+  return licenses;
 }
 
 export function defaultSave(): SaveData {
@@ -69,8 +137,14 @@ export function defaultSave(): SaveData {
     upgrades: { capacity: 0, speed: 0, harvest: 0, workerSpeed: 0 },
     pads,
     fields: {},
-    mill: { unlocked: false, input: 0, output: 0, timer: 0 },
-    bakery: { unlocked: false, input: 0, output: 0, timer: 0 },
+    mill: emptyProcessor(),
+    bakery: emptyProcessor(),
+    oilPress: emptyProcessor(),
+    brewery: emptyProcessor(),
+    shop: emptyShop(),
+    exportDock: emptyExport(),
+    licenses: emptyLicenses(),
+    stars: 0,
     muted: false,
     lastSave: Date.now(),
     player: { x: 900, y: 560 },
@@ -99,6 +173,12 @@ export function loadSave(): SaveData {
       fields: parsed.fields && typeof parsed.fields === 'object' ? parsed.fields : {},
       mill: sanitizeProcessor(parsed.mill, base.mill),
       bakery: sanitizeProcessor(parsed.bakery, base.bakery),
+      oilPress: sanitizeProcessor(parsed.oilPress, base.oilPress),
+      brewery: sanitizeProcessor(parsed.brewery, base.brewery),
+      shop: sanitizeShop(parsed.shop),
+      exportDock: sanitizeExport(parsed.exportDock),
+      licenses: sanitizeLicenses(parsed.licenses),
+      stars: sanitizeCashPile(parsed.stars),
       muted: Boolean(parsed.muted),
       lastSave: typeof parsed.lastSave === 'number' && Number.isFinite(parsed.lastSave) ? parsed.lastSave : Date.now(),
       player: { x: playerX, y: playerY },

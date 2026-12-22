@@ -21,31 +21,51 @@ export class CropView {
   updateCrops(state: RenderState, world: WorldView, cropStride: number): void {
     for (const field of state.fields) {
       const mesh = world.cropMeshes.get(field.id);
-      if (!mesh) continue;
+      const sprouts = world.sproutMeshes.get(field.id);
+      if (!mesh || !sprouts) continue;
       const pop = world.advancePop(field.id, state.dt);
       mesh.visible = field.unlocked;
+      sprouts.visible = field.unlocked;
       if (!field.unlocked) {
         mesh.count = 0;
+        sprouts.count = 0;
         continue;
       }
-      let count = 0;
+      let ripeCount = 0;
+      let sproutCount = 0;
       for (let i = 0; i < field.stalks.length; i += cropStride) {
         const stalk = field.stalks[i];
         const g = Math.max(0.08, stalk.growth);
-        const sway = Math.sin(state.time * 2.1 + stalk.x * 0.07 + stalk.y * 0.03) * 0.12 * g;
+        const swayAmt = field.crop === 'mansikka' ? 0.04 : field.crop === 'auringonkukka' ? 0.08 : 0.13;
+        const sway = Math.sin(state.time * 2.1 + stalk.x * 0.07 + stalk.y * 0.03) * swayAmt * g;
         dummy.position.set(wx(stalk.x), 0.04, wz(stalk.y));
-        dummy.rotation.set(sway * 0.4, 0, sway);
-        dummy.scale.set(1.15 * pop, (0.28 + g * 1.35) * pop, 1.15 * pop);
+        dummy.rotation.set(sway * 0.4, field.crop === 'auringonkukka' ? 0.2 : 0, sway);
         dummy.updateMatrix();
-        mesh.setMatrixAt(count, dummy.matrix);
-        tint.set(stalk.growth >= 1 ? CROPS[field.crop].head : stalk.growth > 0.35 ? '#b7c45a' : CROPS[field.crop].stem);
-        mesh.setColorAt(count, tint);
-        count++;
-        if (count >= mesh.instanceMatrix.count) break;
+        if (stalk.growth < 0.32) {
+          dummy.scale.set((0.7 + g) * pop, (0.45 + g * 1.1) * pop, (0.7 + g) * pop);
+          dummy.updateMatrix();
+          sprouts.setMatrixAt(sproutCount, dummy.matrix);
+          tint.set(CROPS[field.crop].stem);
+          sprouts.setColorAt(sproutCount, tint);
+          sproutCount++;
+        } else {
+          const tall = field.crop === 'mansikka' ? 0.85 : 1;
+          dummy.scale.set((0.72 + g * 0.42) * pop, (0.38 + g * 0.95) * tall * pop, (0.72 + g * 0.42) * pop);
+          dummy.updateMatrix();
+          mesh.setMatrixAt(ripeCount, dummy.matrix);
+          if (stalk.growth >= 1) tint.set('#ffffff');
+          else tint.set(stalk.growth > 0.62 ? '#e8f0b0' : '#b7c45a');
+          mesh.setColorAt(ripeCount, tint);
+          ripeCount++;
+        }
+        if (ripeCount >= mesh.instanceMatrix.count || sproutCount >= sprouts.instanceMatrix.count) break;
       }
-      mesh.count = count;
+      mesh.count = ripeCount;
+      sprouts.count = sproutCount;
       mesh.instanceMatrix.needsUpdate = true;
+      sprouts.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+      if (sprouts.instanceColor) sprouts.instanceColor.needsUpdate = true;
     }
   }
 

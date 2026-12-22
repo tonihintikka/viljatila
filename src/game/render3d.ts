@@ -54,6 +54,7 @@ export class GameRenderer {
     this.world.updateBuildings(state, this.sceneRig.quality.decor);
     this.overlays.updateFloaters(state, this.sceneRig);
     this.overlays.updateArrow(state, this.sceneRig);
+    this.overlays.updateGoal(state);
     this.duties.update(state, this.sceneRig);
     this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
     this.sceneRig.trackQuality(performance.now() - t0, state.time);

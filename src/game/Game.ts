@@ -1,19 +1,30 @@
 import { GameAudio } from './audio';
-import { WORKSHOP_PAD, capacityFor, harvestCutsFor, harvestIntervalFor, harvestRadiusFor, speedFor } from './config';
+import {
+  LICENSE_PAD,
+  WORKSHOP_PAD,
+  capacityFor,
+  harvestCutsFor,
+  harvestIntervalFor,
+  harvestRadiusFor,
+  speedFor,
+} from './config';
 import { InputController } from './input';
 import { dist } from './math';
 import { GameRenderer } from './render3d';
 import { clearSave, loadSave, writeSave } from './save';
 import type { GameState } from './state';
 import { emptyRush, rushLabel, updateDuties } from './systems/duties';
-import { updateProcessors, updateSell, updateStations } from './systems/economy';
+import { shopStockCount, updateProcessors, updateSell, updateStations } from './systems/economy';
+import { exportLabel, updateExport } from './systems/exporting';
 import { updateFx } from './systems/fx';
+import { nextGoal } from './systems/goals';
 import { buildFields, updateCrops, updateHarvest } from './systems/harvest';
 import { spawnBuyer, updateMarket } from './systems/market';
 import { cameraRelativeMove, moveActor } from './systems/movement';
 import {
   applyOffline,
   applyPadSave,
+  buyLicense,
   buyUpgrade,
   createWorldPads,
   farmLevel,
@@ -64,6 +75,18 @@ export class Game {
       pops: [],
       mill: { ...save.mill },
       bakery: { ...save.bakery },
+      oilPress: { ...save.oilPress },
+      brewery: { ...save.brewery },
+      shop: { unlocked: save.shop.unlocked, stock: { ...save.shop.stock }, level: save.shop.level },
+      exportDock: {
+        unlocked: save.exportDock.unlocked,
+        level: save.exportDock.level,
+        needs: save.exportDock.needs.map((n) => ({ ...n })),
+        cooldown: save.exportDock.cooldown,
+        ready: save.exportDock.ready,
+      },
+      licenses: { ...save.licenses },
+      stars: Number.isFinite(save.stars) ? Math.max(0, save.stars) : 0,
       coins: Number.isFinite(save.coins) ? Math.max(0, save.coins) : 0,
       cashPile: Number.isFinite(save.cashPile) ? Math.max(0, save.cashPile) : 0,
       carriedCash: Number.isFinite(save.carriedCash) ? Math.max(0, save.carriedCash) : 0,
@@ -75,9 +98,11 @@ export class Game {
       customerCd: 0.6,
       vanCd: 4,
       truckCd: 7,
+      shopCd: 1.2,
       rushCd: 14,
       cashWarnCd: 0,
       workshopArmed: false,
+      licenseArmed: false,
       nextWorkerId: 1,
       nextFlyId: 1,
       nextBuyerId: 1,
@@ -88,6 +113,7 @@ export class Game {
       ui: this.ui,
       persist: () => this.persist(),
       openWorkshop: () => this.openWorkshop(),
+      openLicenses: () => this.openLicenses(),
     };
     this.state.marketStock = (save.marketStock ?? []).map((item) => ({ item, age: 0 }));
     buildFields(this.state);
@@ -128,6 +154,7 @@ export class Game {
       this.persist();
     });
     document.getElementById('btn-upgrades')!.addEventListener('click', () => this.openWorkshop());
+    document.getElementById('btn-licenses')!.addEventListener('click', () => this.openLicenses());
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       document.getElementById('reset-confirm')!.hidden = true;
       this.ui.open('modal-settings');
@@ -153,6 +180,12 @@ export class Game {
     this.ui.open('modal-upgrades');
   }
 
+  private openLicenses(): void {
+    const state = this.state;
+    this.ui.renderLicenses(state.licenses, state.coins, (id) => buyLicense(state, id));
+    this.ui.open('modal-licenses');
+  }
+
   private update(dt: number): void {
     const state = this.state;
     this.time += dt;
@@ -160,6 +193,7 @@ export class Game {
     this.input.updateFromKeys();
     this.updatePlayer(dt);
     this.updateWorkshopPad();
+    this.updateLicensePad();
     updateCrops(state, dt);
     updateHarvest(
       state,
@@ -178,6 +212,7 @@ export class Game {
     updateMachines(state, dt);
     updateProcessors(state, dt);
     updateMarket(state, dt);
+    updateExport(state, dt);
     updateDuties(state, dt);
     updateFx(state, dt);
     this.ui.updateHud({
@@ -186,6 +221,7 @@ export class Game {
       carry: state.player.carry.length,
       capacity: state.player.capacity,
       level: farmLevel(state),
+      stars: state.stars,
       muted: state.save.muted,
       rushLabel: rushLabel(state),
       rushProgress:
@@ -193,6 +229,7 @@ export class Game {
           ? Math.min(1, state.rush.delivered / state.rush.needed)
           : 0,
       rushActive: state.rush.active,
+      goalLabel: nextGoal(state)?.label ?? '',
     });
     if (state.player.carry.length > 0 || state.coins > 0 || state.cashPile > 0 || state.carriedCash > 0) {
       state.save.tutorialDone = true;
@@ -215,6 +252,18 @@ export class Game {
     if (state.workshopArmed || this.ui.modalOpen) return;
     state.workshopArmed = true;
     this.openWorkshop();
+  }
+
+  private updateLicensePad(): void {
+    const state = this.state;
+    const near = dist(state.player.x, state.player.y, LICENSE_PAD.x, LICENSE_PAD.y) < 42;
+    if (!near) {
+      state.licenseArmed = false;
+      return;
+    }
+    if (state.licenseArmed || this.ui.modalOpen) return;
+    state.licenseArmed = true;
+    this.openLicenses();
   }
 
   private updatePlayer(dt: number): void {
@@ -243,6 +292,18 @@ export class Game {
       fields,
       mill: { ...state.mill },
       bakery: { ...state.bakery },
+      oilPress: { ...state.oilPress },
+      brewery: { ...state.brewery },
+      shop: { unlocked: state.shop.unlocked, stock: { ...state.shop.stock }, level: state.shop.level },
+      exportDock: {
+        unlocked: state.exportDock.unlocked,
+        level: state.exportDock.level,
+        needs: state.exportDock.needs.map((n) => ({ ...n })),
+        cooldown: state.exportDock.cooldown,
+        ready: state.exportDock.ready,
+      },
+      licenses: { ...state.licenses },
+      stars: state.stars,
       player: { x: state.player.x, y: state.player.y },
       carry: [...state.player.carry],
       marketStock: state.marketStock.map((good) => good.item),
@@ -275,12 +336,34 @@ export class Game {
       capacityLevel: state.save.upgrades.capacity,
       millUnlocked: state.mill.unlocked,
       bakeryUnlocked: state.bakery.unlocked,
+      oilUnlocked: state.oilPress.unlocked,
+      brewUnlocked: state.brewery.unlocked,
+      shopUnlocked: state.shop.unlocked,
+      exportUnlocked: state.exportDock.unlocked,
       siloUnlocked: Boolean(state.pads.find((p) => p.id === 'unlock-silo')?.unlocked),
       millInput: state.mill.input,
       millOutput: state.mill.output,
       bakeryInput: state.bakery.input,
       bakeryOutput: state.bakery.output,
+      oilInput: state.oilPress.input,
+      oilOutput: state.oilPress.output,
+      brewInput: state.brewery.input,
+      brewOutput: state.brewery.output,
+      shopStock: shopStockCount(state),
+      millLevel: state.mill.level,
+      bakeryLevel: state.bakery.level,
+      oilLevel: state.oilPress.level,
+      brewLevel: state.brewery.level,
+      shopLevel: state.shop.level,
+      exportLevel: state.exportDock.level,
+      landWest: Boolean(state.pads.find((p) => p.id === 'unlock-lansi')?.unlocked),
+      landSouth: Boolean(state.pads.find((p) => p.id === 'unlock-etela')?.unlocked),
+      landExport: Boolean(state.pads.find((p) => p.id === 'unlock-vientipiha')?.unlocked),
+      exportLabel: exportLabel(state),
+      shopGoods: Object.entries(state.shop.stock).flatMap(([item, n]) => Array.from({ length: n ?? 0 }, () => item as typeof state.player.carry[number])),
+      exportGoods: state.exportDock.needs.flatMap((need) => Array.from({ length: need.delivered }, () => need.item)),
       nextPad: nextPad(state),
+      nextGoal: nextGoal(state),
       cashPile: state.cashPile,
       coins: state.coins,
       carriedCash: state.carriedCash,
@@ -308,6 +391,14 @@ export class Game {
         millOutput: state.mill.output,
         bakeryInput: state.bakery.input,
         bakeryOutput: state.bakery.output,
+        oilInput: state.oilPress.input,
+        oilOutput: state.oilPress.output,
+        brewInput: state.brewery.input,
+        brewOutput: state.brewery.output,
+        shopStock: shopStockCount(state),
+        stars: state.stars,
+        licenses: { ...state.licenses },
+        exportNeeds: state.exportDock.needs.map((n) => ({ ...n })),
         player: { x: state.player.x, y: state.player.y },
         pads: state.pads.map((p) => ({
           id: p.id,
@@ -335,10 +426,10 @@ export class Game {
         state.carriedCash += n;
       },
       setHarvest: (level: number) => {
-        state.save.upgrades.harvest = Math.max(0, Math.min(6, Math.floor(level)));
+        state.save.upgrades.harvest = Math.max(0, Math.min(8, Math.floor(level)));
       },
       setCapacity: (level: number) => {
-        state.save.upgrades.capacity = Math.max(0, Math.min(8, Math.floor(level)));
+        state.save.upgrades.capacity = Math.max(0, Math.min(12, Math.floor(level)));
         state.player.capacity = capacityFor(state.save.upgrades.capacity, Boolean(state.pads.find((p) => p.id === 'unlock-silo')?.unlocked));
       },
       giveCarry: (item: string, n: number) => {
@@ -390,6 +481,31 @@ export class Game {
           pad.unlocked = true;
           pad.level = 1;
           pad.remaining = 0;
+        }
+      },
+      unlockAllCrops: () => {
+        for (const field of state.fields) field.unlocked = true;
+        for (const pad of state.pads) {
+          if (pad.kind === 'field' || pad.kind === 'land') {
+            pad.unlocked = true;
+            pad.level = 1;
+            pad.remaining = 0;
+          }
+        }
+      },
+      unlockLateGame: () => {
+        state.oilPress.unlocked = true;
+        state.brewery.unlocked = true;
+        state.shop.unlocked = true;
+        state.exportDock.unlocked = true;
+        state.licenses.vienti = 1;
+        for (const id of ['unlock-oljy', 'unlock-panimo', 'unlock-kauppa', 'unlock-vienti', 'unlock-vientipiha', 'unlock-lansi', 'unlock-etela']) {
+          const pad = state.pads.find((p) => p.id === id);
+          if (pad) {
+            pad.unlocked = true;
+            pad.level = 1;
+            pad.remaining = 0;
+          }
         }
       },
     };

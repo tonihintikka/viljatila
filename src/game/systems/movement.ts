@@ -30,6 +30,10 @@ export function blocked(state: GameState, x: number, y: number): boolean {
   const obstacles = OBSTACLES.filter((o) => {
     if (o.x === 430 && !state.mill.unlocked) return false;
     if (o.x === 1420 && !state.bakery.unlocked) return false;
+    if (o.x === 1760 && o.y === 560 && !state.oilPress.unlocked) return false;
+    if (o.x === 1760 && o.y === 860 && !state.brewery.unlocked) return false;
+    if (o.x === 1988 && !state.shop.unlocked) return false;
+    if (o.x === 2140 && !state.exportDock.unlocked) return false;
     return true;
   });
   return obstacles.some(

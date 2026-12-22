@@ -1,5 +1,6 @@
 import {
   CASH_PAD,
+  EXPORT_IN,
   ITEMS,
   LOADING_BAY,
   MACHINE_SERVICE_SECONDS,
@@ -8,6 +9,7 @@ import {
   RUSH_ORDER_SECONDS,
   WORKER_TIRED_CYCLES,
 } from '../config';
+import { exportLabel } from './exporting';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { DutyMarker, ItemId, Worker } from '../types';
@@ -112,8 +114,14 @@ function updateRushOrder(state: GameState, dt: number): void {
 }
 
 function startRush(state: GameState): void {
-  const item: ItemId = state.bakery.unlocked ? 'leipa' : state.mill.unlocked ? 'jauho' : 'vehna';
-  const needed = state.bakery.unlocked ? 6 : state.mill.unlocked ? 8 : RUSH_ORDER_AMOUNT;
+  const item: ItemId = state.oilPress.unlocked
+    ? 'oljy'
+    : state.bakery.unlocked
+      ? 'leipa'
+      : state.mill.unlocked
+        ? 'jauho'
+        : 'vehna';
+  const needed = state.oilPress.unlocked ? 4 : state.bakery.unlocked ? 6 : state.mill.unlocked ? 8 : RUSH_ORDER_AMOUNT;
   const unit = ITEMS[item].value;
   state.rush = {
     active: true,
@@ -229,6 +237,16 @@ function refreshDutyMarkers(state: GameState): void {
       icon: '⏱',
       label: rushLabel(state),
       progress: state.rush.duration > 0 ? state.rush.remaining / state.rush.duration : 0,
+    });
+  }
+  if (state.exportDock.unlocked && state.exportDock.needs.length) {
+    markers.push({
+      id: 'export',
+      kind: 'export',
+      x: EXPORT_IN.x + EXPORT_IN.w / 2,
+      y: EXPORT_IN.y + EXPORT_IN.h / 2,
+      icon: '★',
+      label: exportLabel(state),
     });
   }
   state.duties = markers;

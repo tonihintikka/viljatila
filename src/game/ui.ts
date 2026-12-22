@@ -1,14 +1,28 @@
-import { UPGRADE_INFO, backpackNameFor, nextBackpackName, nextToolName, toolNameFor, upgradeCost } from './config';
-import type { HudSnapshot, UpgradeId, Upgrades } from './types';
+import {
+  LICENSE_INFO,
+  LICENSE_ORDER,
+  UPGRADE_INFO,
+  backpackNameFor,
+  bootNameFor,
+  licenseCost,
+  nextBackpackName,
+  nextBootName,
+  nextToolName,
+  toolNameFor,
+  upgradeCost,
+} from './config';
+import type { HudSnapshot, LicenseId, Licenses, UpgradeId, Upgrades } from './types';
 
 export class GameUI {
   readonly coinsEl = document.getElementById('hud-coins')!;
   readonly carriedEl = document.getElementById('hud-carried')!;
   readonly carryEl = document.getElementById('hud-carry')!;
   readonly levelEl = document.getElementById('hud-level')!;
+  readonly starsEl = document.getElementById('hud-stars')!;
   readonly muteBtn = document.getElementById('btn-mute')!;
   readonly hintEl = document.getElementById('hint')!;
   readonly upgradeList = document.getElementById('upgrade-list')!;
+  readonly licenseList = document.getElementById('license-list')!;
   readonly offlineText = document.getElementById('offline-text')!;
   readonly rushEl = document.getElementById('rush-banner')!;
   readonly rushText = document.getElementById('rush-text')!;
@@ -28,6 +42,7 @@ export class GameUI {
     this.carriedEl.parentElement?.classList.toggle('hot', carried > 0);
     this.carryEl.textContent = `${hud.carry}/${hud.capacity}`;
     this.levelEl.textContent = `Taso ${hud.level}`;
+    this.starsEl.textContent = String(Math.max(0, Math.floor(hud.stars)));
     this.muteBtn.textContent = hud.muted ? 'Pois' : 'Ääni';
     this.rushEl.hidden = !hud.rushActive;
     if (hud.rushActive) {
@@ -69,7 +84,9 @@ export class GameUI {
           ? `Taso ${level}/${info.max} · ${toolNameFor(level)}${maxed ? '' : ` → ${nextToolName(level)}`}`
           : id === 'capacity'
             ? `Taso ${level}/${info.max} · ${backpackNameFor(level)}${maxed ? '' : ` → ${nextBackpackName(level)}`}`
-            : `Taso ${level}/${info.max} ·${info.blurb}`;
+            : id === 'speed'
+              ? `Taso ${level}/${info.max} · ${bootNameFor(level)}${maxed ? '' : ` → ${nextBootName(level)}`}`
+              : `Taso ${level}/${info.max} ·${info.blurb}`;
       row.innerHTML = `<div><strong>${info.name}</strong><span>${detail}</span></div>`;
       const btn = document.createElement('button');
       btn.className = 'buy-btn';
@@ -79,6 +96,35 @@ export class GameUI {
       btn.addEventListener('click', () => onBuy(id));
       row.appendChild(btn);
       this.upgradeList.appendChild(row);
+    }
+  }
+
+  renderLicenses(licenses: Licenses, coins: number, onBuy: (id: LicenseId) => void): void {
+    this.licenseList.innerHTML = '';
+    for (const id of LICENSE_ORDER) {
+      const info = LICENSE_INFO[id];
+      const owned = licenses[id];
+      const locked = id !== 'lahiruoka' && licenses[LICENSE_ORDER[LICENSE_ORDER.indexOf(id) - 1]] <= 0;
+      const maxed = !info.repeatable && owned > 0;
+      const cost = licenseCost(id, licenses);
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      const detail = info.repeatable
+        ? `Taso ${owned} · ${info.blurb}`
+        : maxed
+          ? `Ostettu · ${info.blurb}`
+          : locked
+            ? `Lukittu · ${info.blurb}`
+            : info.blurb;
+      row.innerHTML = `<div><strong>${info.name}</strong><span>${detail}</span></div>`;
+      const btn = document.createElement('button');
+      btn.className = 'buy-btn';
+      btn.type = 'button';
+      btn.textContent = maxed ? 'OK' : `${cost} €`;
+      btn.disabled = maxed || locked || coins < cost;
+      btn.addEventListener('click', () => onBuy(id));
+      row.appendChild(btn);
+      this.licenseList.appendChild(row);
     }
   }
 

@@ -29,8 +29,8 @@ export class SceneRig {
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.setClearColor(0xf0c98a, 1);
 
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 280);
-    this.scene.fog = new THREE.Fog(0xf0c98a, 42, 118);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 360);
+    this.scene.fog = new THREE.Fog(0xf0c98a, 48, 168);
     this.scene.background = new THREE.Color(0xf0c98a);
 
     this.hemi = new THREE.HemisphereLight(0xffe2b0, 0x4d7a32, 0.95);
@@ -64,8 +64,8 @@ export class SceneRig {
   updateCamera(state: RenderState): void {
     const px = wx(state.player.x);
     const pz = wz(state.player.y);
-    const dist = state.canvasW < 520 ? 17.2 : 18.8;
-    const height = state.canvasW < 520 ? 13.8 : 15.2;
+    const dist = state.canvasW < 520 ? 18.4 : 20.2;
+    const height = state.canvasW < 520 ? 14.6 : 16.1;
     const target = new THREE.Vector3(px + dist * 0.4, height, pz + dist * 0.62);
     const lookTarget = new THREE.Vector3(px, 1.15, pz - 1.6);
     if (!this.cameraReady) {

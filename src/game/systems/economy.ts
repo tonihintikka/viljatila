@@ -1,21 +1,40 @@
 import {
   BAKERY_IN,
   BAKERY_OUT,
+  BREW_IN,
+  BREW_OUT,
+  EXPORT_IN,
   ITEMS,
   MARKET_STACK_CAP,
   MILL_IN,
   MILL_OUT,
+  OIL_IN,
+  OIL_OUT,
   SELL_ZONE,
+  SHOP_IN,
+  buildingValueBonus,
+  processorCap,
+  processorSeconds,
 } from '../config';
 import { inRect } from '../math';
 import type { GameState } from '../state';
-import type { Actor, ItemId } from '../types';
+import type { Actor, ItemId, Processor } from '../types';
 import { noteSale } from './duties';
 import { spawnFly } from './fx';
 
-export function itemValue(state: GameState, item: ItemId): number {
+const SHOP_GOODS: ItemId[] = ['leipa', 'oljy', 'tilajuoma', 'mansikka', 'auringonkukka'];
+
+export function saleMultiplier(state: GameState): number {
   const silo = state.pads.find((p) => p.id === 'unlock-silo')?.unlocked ? 1.3 : 1;
-  return Math.round(ITEMS[item].value * silo);
+  const local = state.licenses.lahiruoka ? 1.12 : 1;
+  const organic = state.licenses.luomu ? 1.18 : 1;
+  const empire = 1 + state.licenses.imperiumi * 0.08;
+  return silo * local * organic * empire;
+}
+
+export function itemValue(state: GameState, item: ItemId, shop = false): number {
+  const shopMul = shop ? 1.55 + Math.max(0, state.shop.level - 1) * 0.08 : 1;
+  return Math.round(ITEMS[item].value * saleMultiplier(state) * shopMul);
 }
 
 export function updateSell(state: GameState, actor: Actor, dt: number, fromPlayer: boolean): void {
@@ -41,54 +60,176 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   if (fromPlayer) state.audio.stack('grain');
 }
 
+function depositItem(state: GameState, item: ItemId, proc: Processor): boolean {
+  const cap = processorCap(proc.level);
+  if (proc.input >= cap) return false;
+  proc.input += 1;
+  void item;
+  void state;
+  return true;
+}
+
 export function updateStations(state: GameState, dt: number): void {
   state.depositCd -= dt;
   if (state.depositCd > 0) return;
   const p = state.player;
+  if (tryMill(state, p) || tryBakery(state, p) || tryOil(state, p) || tryBrew(state, p) || tryShop(state, p) || tryExport(state, p)) {
+    state.depositCd = 0.08;
+  }
+}
+
+function tryMill(state: GameState, p: Actor): boolean {
   if (state.mill.unlocked && inRect(p.x, p.y, MILL_IN, 6)) {
     const idx = p.carry.findIndex((c) => c === 'vehna' || c === 'ohra');
-    if (idx >= 0 && state.mill.input < 40) {
+    if (idx >= 0 && depositItem(state, p.carry[idx], state.mill)) {
       p.carry.splice(idx, 1);
-      state.mill.input += 1;
-      state.depositCd = 0.08;
       state.audio.deposit();
+      return true;
     }
   } else if (state.mill.unlocked && inRect(p.x, p.y, MILL_OUT, 6) && state.mill.output > 0 && p.carry.length < p.capacity) {
     state.mill.output -= 1;
     p.carry.push('jauho');
-    state.depositCd = 0.08;
     state.audio.stack('grain');
-  } else if (state.bakery.unlocked && inRect(p.x, p.y, BAKERY_IN, 6)) {
+    return true;
+  }
+  return false;
+}
+
+function tryBakery(state: GameState, p: Actor): boolean {
+  if (state.bakery.unlocked && inRect(p.x, p.y, BAKERY_IN, 6)) {
     const idx = p.carry.indexOf('jauho');
-    if (idx >= 0 && state.bakery.input < 40) {
+    if (idx >= 0 && depositItem(state, 'jauho', state.bakery)) {
       p.carry.splice(idx, 1);
-      state.bakery.input += 1;
-      state.depositCd = 0.08;
       state.audio.deposit();
+      return true;
     }
-  } else if (state.bakery.unlocked && inRect(p.x, p.y, BAKERY_OUT, 6) && state.bakery.output > 0 && p.carry.length < p.capacity) {
+  } else if (
+    state.bakery.unlocked &&
+    inRect(p.x, p.y, BAKERY_OUT, 6) &&
+    state.bakery.output > 0 &&
+    p.carry.length < p.capacity
+  ) {
     state.bakery.output -= 1;
     p.carry.push('leipa');
-    state.depositCd = 0.08;
     state.audio.stack('grain');
+    return true;
+  }
+  return false;
+}
+
+function tryOil(state: GameState, p: Actor): boolean {
+  if (state.oilPress.unlocked && inRect(p.x, p.y, OIL_IN, 6)) {
+    const idx = p.carry.findIndex((c) => c === 'rypsi' || c === 'auringonkukka');
+    if (idx >= 0 && depositItem(state, p.carry[idx], state.oilPress)) {
+      p.carry.splice(idx, 1);
+      state.audio.deposit();
+      return true;
+    }
+  } else if (
+    state.oilPress.unlocked &&
+    inRect(p.x, p.y, OIL_OUT, 6) &&
+    state.oilPress.output > 0 &&
+    p.carry.length < p.capacity
+  ) {
+    state.oilPress.output -= 1;
+    p.carry.push('oljy');
+    state.audio.stack('grain');
+    return true;
+  }
+  return false;
+}
+
+function tryBrew(state: GameState, p: Actor): boolean {
+  if (state.brewery.unlocked && inRect(p.x, p.y, BREW_IN, 6)) {
+    const idx = p.carry.findIndex((c) => c === 'ohra' || c === 'vehna');
+    if (idx >= 0 && depositItem(state, p.carry[idx], state.brewery)) {
+      p.carry.splice(idx, 1);
+      state.audio.deposit();
+      return true;
+    }
+  } else if (
+    state.brewery.unlocked &&
+    inRect(p.x, p.y, BREW_OUT, 6) &&
+    state.brewery.output > 0 &&
+    p.carry.length < p.capacity
+  ) {
+    state.brewery.output -= 1;
+    p.carry.push('tilajuoma');
+    state.audio.stack('grain');
+    return true;
+  }
+  return false;
+}
+
+function shopCount(state: GameState): number {
+  return Object.values(state.shop.stock).reduce((sum, n) => sum + (n ?? 0), 0);
+}
+
+function tryShop(state: GameState, p: Actor): boolean {
+  if (!state.shop.unlocked || !inRect(p.x, p.y, SHOP_IN, 6)) return false;
+  const idx = p.carry.findIndex((c) => SHOP_GOODS.includes(c));
+  if (idx < 0) return false;
+  const cap = processorCap(state.shop.level) + 8;
+  if (shopCount(state) >= cap) return false;
+  const item = p.carry.splice(idx, 1)[0];
+  state.shop.stock[item] = (state.shop.stock[item] ?? 0) + 1;
+  state.audio.deposit();
+  return true;
+}
+
+function tryExport(state: GameState, p: Actor): boolean {
+  if (!state.exportDock.unlocked || !inRect(p.x, p.y, EXPORT_IN, 8)) return false;
+  if (state.licenses.vienti <= 0) {
+    state.floaters.push({ x: p.x, y: p.y - 28, text: 'Tarvitset vientilisenssin', life: 1.1, color: '#ffe08a' });
+    return true;
+  }
+  const need = state.exportDock.needs.find((n) => n.delivered < n.needed && p.carry.includes(n.item));
+  if (!need) return false;
+  const idx = p.carry.indexOf(need.item);
+  if (idx < 0) return false;
+  p.carry.splice(idx, 1);
+  need.delivered += 1;
+  state.audio.deposit();
+  if (state.exportDock.needs.every((n) => n.delivered >= n.needed)) state.exportDock.ready = true;
+  return true;
+}
+
+function tickProcessor(proc: Processor, dt: number, base: number): void {
+  if (!proc.unlocked || proc.input <= 0 || proc.output >= processorCap(proc.level)) return;
+  proc.timer += dt;
+  if (proc.timer >= processorSeconds(base, proc.level)) {
+    proc.timer = 0;
+    proc.input -= 1;
+    proc.output += 1;
   }
 }
 
 export function updateProcessors(state: GameState, dt: number): void {
-  if (state.mill.unlocked && state.mill.input > 0 && state.mill.output < 40) {
-    state.mill.timer += dt;
-    if (state.mill.timer >= 0.9) {
-      state.mill.timer = 0;
-      state.mill.input -= 1;
-      state.mill.output += 1;
+  tickProcessor(state.mill, dt, 0.9);
+  tickProcessor(state.bakery, dt, 1.1);
+  tickProcessor(state.oilPress, dt, 1.25);
+  tickProcessor(state.brewery, dt, 1.35);
+}
+
+export function takeShopGood(state: GameState): ItemId | null {
+  for (const item of SHOP_GOODS) {
+    const n = state.shop.stock[item] ?? 0;
+    if (n > 0) {
+      state.shop.stock[item] = n - 1;
+      return item;
     }
   }
-  if (state.bakery.unlocked && state.bakery.input > 0 && state.bakery.output < 40) {
-    state.bakery.timer += dt;
-    if (state.bakery.timer >= 1.1) {
-      state.bakery.timer = 0;
-      state.bakery.input -= 1;
-      state.bakery.output += 1;
-    }
-  }
+  return null;
+}
+
+export function shopStockCount(state: GameState): number {
+  return shopCount(state);
+}
+
+export function processedValueBonus(level: number): number {
+  return buildingValueBonus(level);
+}
+
+export function millInputs(): ItemId[] {
+  return ['vehna', 'ohra'];
 }
