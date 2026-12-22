@@ -5,6 +5,7 @@ import {
   UPGRADE_INFO,
   capacityFor,
   createPads,
+  displayUpgradeLevel,
   licenseCost,
   processorCap,
   upgradeCost,
@@ -82,7 +83,7 @@ export function padRequiresMet(pads: UnlockPad[], pad: UnlockPad): boolean {
 
 export function padGateMet(harvestLevel: number, pad: UnlockPad): boolean {
   if (!pad.minHarvest) return true;
-  return harvestLevel >= pad.minHarvest;
+  return displayUpgradeLevel(harvestLevel) >= pad.minHarvest;
 }
 
 export function padShown(pads: UnlockPad[], pad: UnlockPad): boolean {

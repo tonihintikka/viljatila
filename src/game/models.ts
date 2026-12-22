@@ -146,7 +146,7 @@ export function makeHarvestTool(level: number): THREE.Group {
   tool.name = 'tool';
   tool.position.set(0.38, 0.7, 0.08);
   const n = Math.max(0, Math.floor(level));
-  const tier = n <= 1 ? 0 : n === 2 ? 1 : n === 3 ? 2 : n <= 5 ? 3 : 4;
+  const tier = n <= 0 ? 0 : n === 1 ? 1 : n === 2 ? 2 : n <= 4 ? 3 : 4;
   if (tier === 0) {
     const handle = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 5), MAT.woodLight, 0, 0.04, 0);
     handle.rotation.z = 0.55;
@@ -188,20 +188,20 @@ export function makeOrbitTools(level: number): THREE.Group {
   const g = new THREE.Group();
   g.name = 'orbitTools';
   const n = Math.max(0, Math.floor(level));
-  const count = n >= 6 ? 4 : n >= 4 ? 3 : n >= 3 ? 2 : 0;
-  g.userData.tier = n >= 6 ? 4 : n >= 4 ? 3 : n >= 3 ? 2 : 0;
+  const count = n >= 5 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : 0;
+  g.userData.tier = n >= 5 ? 4 : n >= 3 ? 3 : n >= 2 ? 2 : 0;
   g.userData.level = n;
   for (let i = 0; i < count; i++) {
     const arm = new THREE.Group();
     arm.name = `orbit-${i}`;
     arm.rotation.y = (i * Math.PI * 2) / count;
     const scythe = makeScytheBlade(true);
-    scythe.position.set(n >= 6 ? 1.28 : 1.12, 0.78, 0);
+    scythe.position.set(n >= 5 ? 1.28 : 1.12, 0.78, 0);
     arm.add(scythe);
     g.add(arm);
   }
   const trail = mesh(
-    new THREE.TorusGeometry(n >= 6 ? 1.52 : n >= 4 ? 1.38 : 1.18, n >= 4 ? 0.055 : 0.042, 6, 24),
+    new THREE.TorusGeometry(n >= 5 ? 1.52 : n >= 3 ? 1.38 : 1.18, n >= 3 ? 0.055 : 0.042, 6, 24),
     SLASH,
     0,
     0.7,
