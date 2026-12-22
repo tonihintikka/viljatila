@@ -45,7 +45,7 @@ export class PrestigeModalUi {
     this.estateEl.textContent = `${estateName(chain)} · ketju ${chain + 1} · kerroin ×${chainMultiplier(chain)}`;
     this.starsEl.textContent = `Tila-tähdet: ${Math.floor(state.stars)}`;
     this.keepEl.textContent =
-      `Säilyy: Tilan saavutuskirja ja ${bookBonusLabel(state).toLowerCase()}, Tila-tähdet sekä pysyvä tilaketjukerroin ×${nextMul} seuraavalla tilalla.`;
+      `Säilyy: Tilan saavutuskirja ja ${bookBonusLabel(state)}, Tila-tähdet sekä pysyvä tilaketjukerroin ×${nextMul} seuraavalla tilalla.`;
     this.resetEl.textContent =
       `Aloitetaan alusta: perusraha, tontit, rakennukset ja työntekijät. Uusi tila on ${nextEstateName(chain)}, ja kasvu on selvästi vauhdikkaampaa.`;
     this.lockedEl.hidden = ready;

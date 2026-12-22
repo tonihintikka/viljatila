@@ -26,6 +26,8 @@ export interface ForemanState {
   patrol: number;
   cooldown: number;
   work: number;
+  wakes: number;
+  services: number;
 }
 
 export function emptyForeman(level = 0): ForemanState {
@@ -41,6 +43,8 @@ export function emptyForeman(level = 0): ForemanState {
     patrol: 0,
     cooldown: 0,
     work: 0,
+    wakes: 0,
+    services: 0,
   };
 }
 
@@ -64,7 +68,7 @@ export function syncForemanFromPads(state: GameState): void {
 }
 
 export function foremanSpeed(level: number): number {
-  return 72 + Math.max(0, level - 1) * 16;
+  return 96 + Math.max(0, level - 1) * 18;
 }
 
 export function foremanRadius(level: number): number {
@@ -114,6 +118,7 @@ export function updateForeman(state: GameState, dt: number): void {
     burst(state, worker.x, worker.y - 10, '#ffe08a', 10);
     state.floaters.push({ x: worker.x, y: worker.y - 34, text: 'Työnjohtaja herätti!', life: 1.1, color: '#fff6dc' });
     state.audio.coin();
+    foreman.wakes += 1;
     foreman.cooldown = foremanCooldown(foreman.level);
     return;
   }
@@ -135,6 +140,7 @@ export function updateForeman(state: GameState, dt: number): void {
   });
   state.audio.unlock();
   foreman.work = 0;
+  foreman.services += 1;
   foreman.cooldown = foremanCooldown(foreman.level);
 }
 

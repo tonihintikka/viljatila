@@ -33,7 +33,7 @@ export const ACHIEVEMENTS: AchievementDef[] = [
     id: `crop-${id}`,
     category: 'lajikkeet' as const,
     title: CROPS[id].name,
-    hint: `Korjaa ensimmäinen ${CROPS[id].name.toLowerCase()}sato`,
+    hint: `Korjaa ensimmäinen ${CROPS[id].name.toLowerCase()}`,
   })),
   ...PRODUCT_IDS.map((id) => ({
     id: `prod-${id}`,
