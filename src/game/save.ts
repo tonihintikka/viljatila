@@ -75,6 +75,7 @@ export function defaultSave(): SaveData {
     lastSave: Date.now(),
     player: { x: 900, y: 560 },
     carry: [],
+    marketStock: [],
     tutorialDone: false,
   };
 }
@@ -102,6 +103,7 @@ export function loadSave(): SaveData {
       lastSave: typeof parsed.lastSave === 'number' && Number.isFinite(parsed.lastSave) ? parsed.lastSave : Date.now(),
       player: { x: playerX, y: playerY },
       carry: sanitizeCarry(parsed.carry),
+      marketStock: sanitizeCarry(parsed.marketStock),
       tutorialDone: Boolean(parsed.tutorialDone),
     };
   } catch {

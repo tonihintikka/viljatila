@@ -1,4 +1,4 @@
-import { UPGRADE_INFO, nextToolName, toolNameFor, upgradeCost } from './config';
+import { UPGRADE_INFO, backpackNameFor, nextBackpackName, nextToolName, toolNameFor, upgradeCost } from './config';
 import type { HudSnapshot, UpgradeId, Upgrades } from './types';
 
 export class GameUI {
@@ -67,7 +67,9 @@ export class GameUI {
       const detail =
         id === 'harvest'
           ? `Taso ${level}/${info.max} · ${toolNameFor(level)}${maxed ? '' : ` → ${nextToolName(level)}`}`
-          : `Taso ${level}/${info.max} ·${info.blurb}`;
+          : id === 'capacity'
+            ? `Taso ${level}/${info.max} · ${backpackNameFor(level)}${maxed ? '' : ` → ${nextBackpackName(level)}`}`
+            : `Taso ${level}/${info.max} ·${info.blurb}`;
       row.innerHTML = `<div><strong>${info.name}</strong><span>${detail}</span></div>`;
       const btn = document.createElement('button');
       btn.className = 'buy-btn';
@@ -82,7 +84,7 @@ export class GameUI {
 
   showOffline(seconds: number, coins: number): void {
     const mins = Math.max(1, Math.round(seconds / 60));
-    this.offlineText.textContent = `Olit poissa noin ${mins} min. Tila tuotti ${coins} € poissaolosi aikana.`;
+    this.offlineText.textContent = `Olit poissa noin ${mins} min. Tila tuotti ${coins} € kassalle. Hae rahat Raha-alueelta.`;
     this.open('modal-offline');
   }
 }

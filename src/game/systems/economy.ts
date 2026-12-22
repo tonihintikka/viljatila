@@ -1,8 +1,8 @@
 import {
   BAKERY_IN,
   BAKERY_OUT,
-  CASH_PAD,
   ITEMS,
+  MARKET_STACK_CAP,
   MILL_IN,
   MILL_OUT,
   SELL_ZONE,
@@ -11,8 +11,7 @@ import { inRect } from '../math';
 import type { GameState } from '../state';
 import type { Actor, ItemId } from '../types';
 import { noteSale } from './duties';
-import { burst, spawnFly } from './fx';
-import { addCashToPile } from './treasury';
+import { spawnFly } from './fx';
 
 export function itemValue(state: GameState, item: ItemId): number {
   const silo = state.pads.find((p) => p.id === 'unlock-silo')?.unlocked ? 1.3 : 1;
@@ -21,6 +20,7 @@ export function itemValue(state: GameState, item: ItemId): number {
 
 export function updateSell(state: GameState, actor: Actor, dt: number, fromPlayer: boolean): void {
   if (!inRect(actor.x, actor.y, SELL_ZONE, 8) || actor.carry.length === 0) return;
+  if (state.marketStock.length >= MARKET_STACK_CAP) return;
   if (fromPlayer) {
     state.sellCd -= dt;
     if (state.sellCd > 0) return;
@@ -28,33 +28,17 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   }
   const item = actor.carry.pop();
   if (!item) return;
-  const value = itemValue(state, item);
   state.marketStock.push({ item, age: 0 });
-  addCashToPile(state, value);
   noteSale(state, item);
-  spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 20, 0.28, 18, item);
-  spawnFly(
-    state,
-    'cash',
-    SELL_ZONE.x + SELL_ZONE.w / 2,
-    SELL_ZONE.y + 20,
-    CASH_PAD.x + CASH_PAD.w / 2,
-    CASH_PAD.y + CASH_PAD.h / 2,
-    0.38,
-    26,
-  );
-  burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, '#2fbf5a', 6, 'coin');
+  spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
   state.floaters.push({
     x: actor.x,
     y: actor.y - 30,
-    text: `+${value} €`,
-    life: 1,
-    color: '#9dffb0',
+    text: ITEMS[item].name,
+    life: 0.7,
+    color: '#fff6dc',
   });
-  if (fromPlayer) {
-    state.audio.coin();
-    state.audio.stack('cash');
-  }
+  if (fromPlayer) state.audio.stack('grain');
 }
 
 export function updateStations(state: GameState, dt: number): void {

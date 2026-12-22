@@ -77,18 +77,20 @@ export function updateWorkers(state: GameState, dt: number): void {
       updateSell(state, w, dt, false);
       if (w.carry.length < before) noteWorkerCycle(w);
     }
-    if (state.mill.unlocked && inRect(w.x, w.y, MILL_IN, 8)) {
+    if (w.wait <= 0 && state.mill.unlocked && inRect(w.x, w.y, MILL_IN, 8) && state.mill.input < 40) {
       const idx = w.carry.findIndex((c) => c === 'vehna' || c === 'ohra');
       if (idx >= 0) {
         w.carry.splice(idx, 1);
         state.mill.input += 1;
+        w.wait = 0.08;
       }
     }
-    if (state.bakery.unlocked && inRect(w.x, w.y, BAKERY_IN, 8)) {
+    if (w.wait <= 0 && state.bakery.unlocked && inRect(w.x, w.y, BAKERY_IN, 8) && state.bakery.input < 40) {
       const idx = w.carry.indexOf('jauho');
       if (idx >= 0) {
         w.carry.splice(idx, 1);
         state.bakery.input += 1;
+        w.wait = 0.08;
       }
     }
   }

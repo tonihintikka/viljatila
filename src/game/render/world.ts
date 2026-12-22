@@ -7,6 +7,7 @@ import {
   CASH_PAD,
   CROPS,
   FIELD_DEFS,
+  MARKET_STALL,
   MILL,
   MILL_IN,
   MILL_OUT,
@@ -15,6 +16,7 @@ import {
   ROAD,
   SELL_ZONE,
   SILO,
+  STATION_STACK_CAP,
   WORKSHOP,
   WORKSHOP_PAD,
   WORLD,
@@ -30,17 +32,21 @@ import {
   makeBush,
   makeCashPad,
   makeFencePost,
+  makeDropItem,
+  makeMarketStall,
   makeMill,
   makeOffice,
   makeRock,
   makeScenicWindmill,
   makeSilo,
+  makeStationCrate,
   makeStationPad,
   makeTree,
   makeWorkshop,
   updateLabelSprite,
 } from '../models';
-import { makeStationLabel, setGhost } from './gfx';
+import { disposeRig, makeStationLabel, setGhost } from './gfx';
+import type { ItemId } from '../types';
 import type { RenderState } from './types';
 
 export class WorldView {
@@ -50,6 +56,7 @@ export class WorldView {
   readonly cashPadRig: THREE.Group;
   readonly officeRig: THREE.Group;
   readonly workshopRig: THREE.Group;
+  readonly marketStallRig: THREE.Group;
   readonly scenicMill: THREE.Group;
   readonly cropMeshes = new Map<string, THREE.InstancedMesh>();
   readonly fieldPlots = new Map<string, THREE.Mesh>();
@@ -62,6 +69,10 @@ export class WorldView {
   private millOutLabel: THREE.Sprite;
   private bakeryInLabel: THREE.Sprite;
   private bakeryOutLabel: THREE.Sprite;
+  private millInCrate: THREE.Group;
+  private millOutCrate: THREE.Group;
+  private bakeryInCrate: THREE.Group;
+  private bakeryOutCrate: THREE.Group;
   private knownUnlocks = new Set<string>();
   private popScale = new Map<string, number>();
 
@@ -73,8 +84,18 @@ export class WorldView {
     this.cashPadRig = makeCashPad();
     this.officeRig = makeOffice();
     this.workshopRig = makeWorkshop();
+    this.marketStallRig = makeMarketStall();
     this.scenicMill = makeScenicWindmill();
-    scene.add(this.millRig, this.bakeryRig, this.siloRig, this.cashPadRig, this.officeRig, this.workshopRig, this.scenicMill);
+    scene.add(
+      this.millRig,
+      this.bakeryRig,
+      this.siloRig,
+      this.cashPadRig,
+      this.officeRig,
+      this.workshopRig,
+      this.marketStallRig,
+      this.scenicMill,
+    );
 
     this.millInPad = makeStationPad(0xf4ead0);
     this.millOutPad = makeStationPad(0xf3efe2);
@@ -84,6 +105,11 @@ export class WorldView {
     this.millOutLabel = makeStationLabel('Ota jauhot');
     this.bakeryInLabel = makeStationLabel('Jätä jauhot');
     this.bakeryOutLabel = makeStationLabel('Ota leivät');
+    this.millInCrate = makeStationCrate();
+    this.millOutCrate = makeStationCrate();
+    this.bakeryInCrate = makeStationCrate();
+    this.bakeryOutCrate = makeStationCrate();
+    scene.add(this.millInCrate, this.millOutCrate, this.bakeryInCrate, this.bakeryOutCrate);
     scene.add(
       this.millInPad,
       this.millOutPad,
@@ -118,6 +144,11 @@ export class WorldView {
     this.bakeryOutPad.visible = state.bakeryUnlocked;
     this.bakeryInLabel.visible = state.bakeryUnlocked;
     this.bakeryOutLabel.visible = state.bakeryUnlocked;
+    this.millInCrate.visible = state.millUnlocked;
+    this.millOutCrate.visible = state.millUnlocked;
+    this.bakeryInCrate.visible = state.bakeryUnlocked;
+    this.bakeryOutCrate.visible = state.bakeryUnlocked;
+    this.updateDropStacks(state);
     if (state.millUnlocked) {
       updateLabelSprite(this.millInLabel, 'Jätä vehnä', `${state.millInput}`);
       updateLabelSprite(this.millOutLabel, 'Ota jauhot', `${state.millOutput}`);
@@ -226,6 +257,7 @@ export class WorldView {
     this.bakeryRig.position.set(wx(BAKERY.x + BAKERY.w / 2), 0, wz(BAKERY.y + BAKERY.h / 2));
     this.siloRig.position.set(wx(SILO.x + SILO.w / 2), 0, wz(SILO.y + SILO.h / 2));
     this.cashPadRig.position.set(wx(CASH_PAD.x + CASH_PAD.w / 2), 0, wz(CASH_PAD.y + CASH_PAD.h / 2));
+    this.marketStallRig.position.set(wx(MARKET_STALL.x), 0, wz(MARKET_STALL.y));
     this.officeRig.position.set(wx(OFFICE.x + OFFICE.w / 2), 0, wz(OFFICE.y + OFFICE.h / 2));
     this.workshopRig.position.set(wx(WORKSHOP.x + WORKSHOP.w / 2), 0, wz(WORKSHOP.y + WORKSHOP.h / 2));
 
@@ -247,6 +279,10 @@ export class WorldView {
     this.placeStation(this.millOutPad, this.millOutLabel, MILL_OUT);
     this.placeStation(this.bakeryInPad, this.bakeryInLabel, BAKERY_IN);
     this.placeStation(this.bakeryOutPad, this.bakeryOutLabel, BAKERY_OUT);
+    this.placeCrate(this.millInCrate, MILL_IN);
+    this.placeCrate(this.millOutCrate, MILL_OUT);
+    this.placeCrate(this.bakeryInCrate, BAKERY_IN);
+    this.placeCrate(this.bakeryOutCrate, BAKERY_OUT);
 
     const sell = makeStationPad(0xf0c43a);
     sell.scale.set(SELL_ZONE.w / 90, 1, SELL_ZONE.h / 54);
@@ -295,5 +331,47 @@ export class WorldView {
   private placeStation(pad: THREE.Mesh, label: THREE.Sprite, r: { x: number; y: number; w: number; h: number }): void {
     pad.position.set(wx(r.x + r.w / 2), 0.05, wz(r.y + r.h / 2));
     label.position.set(wx(r.x + r.w / 2), 1.3, wz(r.y + r.h / 2));
+  }
+
+  private placeCrate(crate: THREE.Group, r: { x: number; y: number; w: number; h: number }): void {
+    crate.position.set(wx(r.x + r.w / 2), 0.02, wz(r.y + r.h / 2));
+  }
+
+  private updateDropStacks(state: RenderState): void {
+    const marketDrop = this.marketStallRig.getObjectByName('marketDrop') as THREE.Group | undefined;
+    if (marketDrop) this.rebuildItemStack(marketDrop, state.marketGoods, 24);
+    this.rebuildCountStack(this.millInCrate.getObjectByName('dropStack') as THREE.Group, 'vehna', state.millInput);
+    this.rebuildCountStack(this.millOutCrate.getObjectByName('dropStack') as THREE.Group, 'jauho', state.millOutput);
+    this.rebuildCountStack(this.bakeryInCrate.getObjectByName('dropStack') as THREE.Group, 'jauho', state.bakeryInput);
+    this.rebuildCountStack(this.bakeryOutCrate.getObjectByName('dropStack') as THREE.Group, 'leipa', state.bakeryOutput);
+  }
+
+  private rebuildCountStack(group: THREE.Group | undefined, item: ItemId, count: number): void {
+    if (!group) return;
+    const n = Math.min(STATION_STACK_CAP, Math.max(0, Math.floor(count)));
+    const items = Array.from({ length: n }, () => item);
+    this.rebuildItemStack(group, items, 16);
+  }
+
+  private rebuildItemStack(group: THREE.Group, items: ItemId[], cap: number): void {
+    const n = Math.min(cap, items.length);
+    const key = items.slice(0, n).join(',');
+    if (group.userData.key === key) return;
+    group.userData.key = key;
+    while (group.children.length) {
+      const child = group.children.pop();
+      if (child) {
+        group.remove(child);
+        disposeRig(child);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const mesh = makeDropItem(items[i]);
+      const col = i % 4;
+      const row = Math.floor(i / 4) % 3;
+      const layer = Math.floor(i / 12);
+      mesh.position.set((col - 1.5) * 0.28, 0.12 + layer * 0.2, (row - 1) * 0.24);
+      group.add(mesh);
+    }
   }
 }

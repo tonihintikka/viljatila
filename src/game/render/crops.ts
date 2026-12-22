@@ -11,7 +11,7 @@ export class CropView {
     this.particleMesh = new THREE.InstancedMesh(
       new THREE.SphereGeometry(0.08, 5, 4),
       new THREE.MeshLambertMaterial({ flatShading: true }),
-      96,
+      128,
     );
     this.particleMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     this.particleMesh.frustumCulled = false;
@@ -50,8 +50,8 @@ export class CropView {
   }
 
   updateParticles(state: RenderState): void {
-    const n = Math.min(96, state.particles.length);
-    for (let i = 0; i < 96; i++) {
+    const n = Math.min(128, state.particles.length);
+    for (let i = 0; i < 128; i++) {
       if (i >= n) {
         dummy.scale.set(0, 0, 0);
       } else {
@@ -65,7 +65,7 @@ export class CropView {
       dummy.updateMatrix();
       this.particleMesh.setMatrixAt(i, dummy.matrix);
     }
-    this.particleMesh.count = 96;
+    this.particleMesh.count = 128;
     this.particleMesh.instanceMatrix.needsUpdate = true;
     if (this.particleMesh.instanceColor) this.particleMesh.instanceColor.needsUpdate = true;
   }

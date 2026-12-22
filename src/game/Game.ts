@@ -1,5 +1,5 @@
 import { GameAudio } from './audio';
-import { CASH_PILE_CAP, WORKSHOP_PAD, capacityFor, harvestIntervalFor, harvestRadiusFor, speedFor } from './config';
+import { WORKSHOP_PAD, capacityFor, harvestCutsFor, harvestIntervalFor, harvestRadiusFor, speedFor } from './config';
 import { InputController } from './input';
 import { dist } from './math';
 import { GameRenderer } from './render3d';
@@ -65,7 +65,7 @@ export class Game {
       mill: { ...save.mill },
       bakery: { ...save.bakery },
       coins: Number.isFinite(save.coins) ? Math.max(0, save.coins) : 0,
-      cashPile: Number.isFinite(save.cashPile) ? Math.max(0, Math.min(CASH_PILE_CAP, save.cashPile)) : 0,
+      cashPile: Number.isFinite(save.cashPile) ? Math.max(0, save.cashPile) : 0,
       carriedCash: Number.isFinite(save.carriedCash) ? Math.max(0, save.carriedCash) : 0,
       sellCd: 0,
       depositCd: 0,
@@ -89,6 +89,7 @@ export class Game {
       persist: () => this.persist(),
       openWorkshop: () => this.openWorkshop(),
     };
+    this.state.marketStock = (save.marketStock ?? []).map((item) => ({ item, age: 0 }));
     buildFields(this.state);
     createWorldPads(this.state);
     applyPadSave(this.state);
@@ -160,7 +161,14 @@ export class Game {
     this.updatePlayer(dt);
     this.updateWorkshopPad();
     updateCrops(state, dt);
-    updateHarvest(state, state.player, dt, harvestRadiusFor(state.save.upgrades.harvest), harvestIntervalFor(state.save.upgrades.harvest));
+    updateHarvest(
+      state,
+      state.player,
+      dt,
+      harvestRadiusFor(state.save.upgrades.harvest),
+      harvestIntervalFor(state.save.upgrades.harvest),
+      harvestCutsFor(state.save.upgrades.harvest),
+    );
     updateSell(state, state.player, dt, true);
     updateCashPickup(state, dt);
     updateOfficeDeposit(state, dt);
@@ -237,6 +245,7 @@ export class Game {
       bakery: { ...state.bakery },
       player: { x: state.player.x, y: state.player.y },
       carry: [...state.player.carry],
+      marketStock: state.marketStock.map((good) => good.item),
     };
     writeSave(state.save);
   }
@@ -262,6 +271,8 @@ export class Game {
       pops: state.pops,
       buyers: state.buyers,
       marketStock: state.marketStock.length,
+      marketGoods: state.marketStock.map((good) => good.item),
+      capacityLevel: state.save.upgrades.capacity,
       millUnlocked: state.mill.unlocked,
       bakeryUnlocked: state.bakery.unlocked,
       siloUnlocked: Boolean(state.pads.find((p) => p.id === 'unlock-silo')?.unlocked),
@@ -292,6 +303,11 @@ export class Game {
         items: [...state.player.carry],
         capacity: state.player.capacity,
         harvestLevel: state.save.upgrades.harvest,
+        capacityLevel: state.save.upgrades.capacity,
+        millInput: state.mill.input,
+        millOutput: state.mill.output,
+        bakeryInput: state.bakery.input,
+        bakeryOutput: state.bakery.output,
         player: { x: state.player.x, y: state.player.y },
         pads: state.pads.map((p) => ({
           id: p.id,
@@ -319,7 +335,15 @@ export class Game {
         state.carriedCash += n;
       },
       setHarvest: (level: number) => {
-        state.save.upgrades.harvest = Math.max(0, Math.min(3, Math.floor(level)));
+        state.save.upgrades.harvest = Math.max(0, Math.min(6, Math.floor(level)));
+      },
+      setCapacity: (level: number) => {
+        state.save.upgrades.capacity = Math.max(0, Math.min(8, Math.floor(level)));
+        state.player.capacity = capacityFor(state.save.upgrades.capacity, Boolean(state.pads.find((p) => p.id === 'unlock-silo')?.unlocked));
+      },
+      giveCarry: (item: string, n: number) => {
+        const id = item as (typeof state.player.carry)[number];
+        for (let i = 0; i < n && state.player.carry.length < state.player.capacity; i++) state.player.carry.push(id);
       },
       tireWorker: () => {
         const worker = state.workers[0];

@@ -4,9 +4,11 @@ import {
   MAT,
   bundleGeometry,
   cashGeometry,
+  makeBackpack,
   makeCharacter,
   makeCombine,
   makeHarvestTool,
+  makeOrbitTools,
   makeTractor,
   updateLabelSprite,
 } from '../models';
@@ -69,10 +71,11 @@ export class ActorView {
 
   updateCharacters(state: RenderState): void {
     this.syncPlayerTool(state.harvestLevel);
-    this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash);
+    this.syncPlayerBackpack(state.capacityLevel);
+    this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash, state.harvestLevel);
     for (const worker of state.workers) {
       const rig = this.workerRigs.get(worker.id);
-      if (rig) this.placeActor(rig, worker, state.time, false, 0);
+      if (rig) this.placeActor(rig, worker, state.time, false, 0, 0);
     }
   }
 
@@ -82,12 +85,12 @@ export class ActorView {
       const full = state.cashPile >= CASH_PILE_CAP * 0.82;
       updateLabelSprite(
         label,
-        full ? 'Kassa täynnä!' : 'Kassa',
-        state.cashPile > 0 ? `${Math.floor(state.cashPile)} / ${CASH_PILE_CAP} €` : 'Rahapino',
+        full ? 'Kassa täynnä!' : 'Raha-alue',
+        state.cashPile > 0 ? `${Math.floor(state.cashPile)} €` : 'Kassa',
       );
     }
-    const fill = Math.min(1, state.cashPile / Math.max(1, CASH_PILE_CAP));
-    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(fill * 64)));
+    const fill = Math.min(1.35, state.cashPile / Math.max(1, CASH_PILE_CAP));
+    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(Math.min(1, fill) * 64)));
     const cols = 4;
     for (let i = 0; i < 64; i++) {
       if (i >= bundles) {
@@ -168,14 +171,44 @@ export class ActorView {
 
   private syncPlayerTool(level: number): void {
     const current = this.playerRig.getObjectByName('tool');
-    const tier = Math.max(0, Math.min(3, Math.floor(level)));
-    if (current && current.userData.tier === tier) return;
+    const n = Math.max(0, Math.floor(level));
+    if (current && current.userData.level === n) {
+      this.syncOrbitTools(n);
+      return;
+    }
     if (current) this.playerRig.remove(current);
-    const tool = makeHarvestTool(tier);
+    const tool = makeHarvestTool(n);
     this.playerRig.add(tool);
+    this.syncOrbitTools(n);
   }
 
-  private placeActor(rig: THREE.Group, actor: Actor, time: number, isPlayer: boolean, carriedCash: number): void {
+  private syncOrbitTools(level: number): void {
+    const current = this.playerRig.getObjectByName('orbitTools');
+    const n = Math.max(0, Math.floor(level));
+    if (current && current.userData.level === n) return;
+    if (current) this.playerRig.remove(current);
+    this.playerRig.add(makeOrbitTools(n));
+  }
+
+  private syncPlayerBackpack(level: number): void {
+    const current = this.playerRig.getObjectByName('backpack');
+    const n = Math.max(0, Math.floor(level));
+    const tier = n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    if (current && current.userData.tier === tier) return;
+    if (current) this.playerRig.remove(current);
+    this.playerRig.add(makeBackpack(n));
+    const stack = this.playerRig.getObjectByName('stack');
+    if (stack) stack.position.set(0, 1.08 + tier * 0.06, -0.34 - tier * 0.02);
+  }
+
+  private placeActor(
+    rig: THREE.Group,
+    actor: Actor,
+    time: number,
+    isPlayer: boolean,
+    carriedCash: number,
+    harvestLevel: number,
+  ): void {
     const moving = Math.hypot(actor.x - (rig.userData.lx ?? actor.x), actor.y - (rig.userData.ly ?? actor.y)) > 0.4;
     rig.userData.lx = actor.x;
     rig.userData.ly = actor.y;
@@ -193,11 +226,26 @@ export class ActorView {
     if (rightLeg) rightLeg.rotation.x = -swing;
     if (leftArm) leftArm.rotation.x = -swing * 0.8;
     if (rightArm) rightArm.rotation.x = actor.swing > 0 ? -1.4 + actor.swing * 1.6 : swing * 0.8;
-    if (tool) tool.rotation.x = actor.swing > 0 ? -1.1 + (1 - actor.swing) * 1.8 : 0.15;
+    if (tool) {
+      const sweeping = harvestLevel >= 2 ? 1.35 : 1;
+      tool.rotation.x = actor.swing > 0 ? -1.1 * sweeping + (1 - actor.swing) * 1.8 : 0.15;
+      tool.rotation.z = actor.swing > 0 && harvestLevel >= 2 ? Math.sin((1 - actor.swing) * Math.PI) * 0.8 : 0;
+    }
+    const orbit = rig.getObjectByName('orbitTools');
+    if (orbit && isPlayer) {
+      const spinning = harvestLevel >= 3;
+      orbit.visible = spinning;
+      if (spinning) {
+        const speed = harvestLevel >= 4 ? 10 : 6.5;
+        orbit.rotation.y = time * speed;
+        const trail = orbit.getObjectByName('slashTrail');
+        if (trail) trail.visible = actor.swing > 0 || actor.harvestCd > 0;
+      }
+    }
 
     const stack = rig.getObjectByName('stack') as THREE.Group | undefined;
     const cashStack = rig.getObjectByName('cashStack') as THREE.Group | undefined;
-    if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 16 : 8);
+    if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 18 : 8);
     if (cashStack && isPlayer) this.rebuildCashCarry(cashStack, carriedCash);
 
     if (isPlayer) {

@@ -180,7 +180,7 @@ export function applyOffline(state: GameState): void {
     state.persist();
     return;
   }
-  state.coins += earned;
+  state.cashPile += earned;
   state.ui.showOffline(capped, earned);
   state.persist();
 }

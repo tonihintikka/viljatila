@@ -115,11 +115,32 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
+const GOLD = lambert(0xf0c43a);
+const STEEL = lambert(0xdfe6ee);
+const BLADE = lambert(0xe8d48a);
+const CANVAS_RED = lambert(0xc0392b);
+const CANVAS_CREAM = lambert(0xf4ead0);
+const LANTERN = new THREE.MeshLambertMaterial({
+  color: 0xffd27a,
+  emissive: 0xf0a030,
+  emissiveIntensity: 0.7,
+  flatShading: true,
+});
+const SLASH = new THREE.MeshLambertMaterial({
+  color: 0xf0c43a,
+  emissive: 0xf0c43a,
+  emissiveIntensity: 0.55,
+  transparent: true,
+  opacity: 0.55,
+  flatShading: true,
+});
+
 export function makeHarvestTool(level: number): THREE.Group {
   const tool = new THREE.Group();
   tool.name = 'tool';
   tool.position.set(0.38, 0.7, 0.08);
-  const tier = Math.max(0, Math.min(3, Math.floor(level)));
+  const n = Math.max(0, Math.floor(level));
+  const tier = n <= 1 ? 0 : n === 2 ? 1 : n === 3 ? 2 : 3;
   if (tier === 0) {
     const handle = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 5), MAT.woodLight, 0, 0.04, 0);
     handle.rotation.z = 0.55;
@@ -127,25 +148,114 @@ export function makeHarvestTool(level: number): THREE.Group {
     blade.rotation.z = -0.55;
     tool.add(handle, blade);
   } else if (tier === 1) {
-    const handle = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.78, 5), MAT.woodLight, 0, 0.12, 0);
-    handle.rotation.z = 0.28;
-    const blade = mesh(new THREE.TorusGeometry(0.2, 0.024, 4, 10, Math.PI * 0.92), lambert(0xd9c27a), 0.16, 0.5, 0);
-    blade.rotation.z = -0.35;
-    tool.add(handle, blade);
-  } else if (tier === 2) {
-    const handle = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.86, 5), lambert(0x8d939c), 0, 0.14, 0);
-    handle.rotation.z = 0.24;
-    const blade = mesh(new THREE.TorusGeometry(0.22, 0.026, 5, 10, Math.PI * 0.95), lambert(0xdfe6ee), 0.18, 0.54, 0);
-    blade.rotation.z = -0.32;
-    tool.add(handle, blade);
+    const handle = mesh(new THREE.CylinderGeometry(0.028, 0.028, 1.05, 5), MAT.woodLight, 0, 0.18, 0);
+    handle.rotation.z = 0.22;
+    const blade = mesh(new THREE.TorusGeometry(0.26, 0.026, 4, 10, Math.PI * 0.95), BLADE, 0.2, 0.68, 0);
+    blade.rotation.z = -0.28;
+    const grip = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.16, 5), MAT.wood, -0.08, 0.02, 0);
+    tool.add(handle, blade, grip);
   } else {
-    const body = mesh(new THREE.BoxGeometry(0.16, 0.18, 0.28), lambert(0xc0392b), 0.02, 0.08, 0);
-    const bar = mesh(new THREE.BoxGeometry(0.08, 0.04, 0.52), lambert(0xdfe6ee), 0.04, 0.02, 0.28);
-    const grip = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 5), MAT.wood, -0.08, 0.16, -0.04);
-    tool.add(body, bar, grip);
+    tool.visible = false;
   }
   tool.userData.tier = tier;
+  tool.userData.level = n;
   return tool;
+}
+
+function makeScytheBlade(gold: boolean): THREE.Group {
+  const g = new THREE.Group();
+  const handle = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.72, 5), gold ? GOLD : MAT.woodLight, 0, 0, 0);
+  handle.rotation.z = Math.PI / 2;
+  const blade = mesh(
+    new THREE.TorusGeometry(0.2, 0.024, 4, 10, Math.PI * 0.95),
+    gold ? GOLD : STEEL,
+    0.38,
+    0.08,
+    0,
+  );
+  blade.rotation.z = -0.4;
+  g.add(handle, blade);
+  return g;
+}
+
+export function makeOrbitTools(level: number): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'orbitTools';
+  const n = Math.max(0, Math.floor(level));
+  const count = n >= 4 ? 3 : n >= 3 ? 2 : 0;
+  g.userData.tier = n >= 4 ? 3 : n >= 3 ? 2 : 0;
+  g.userData.level = n;
+  for (let i = 0; i < count; i++) {
+    const arm = new THREE.Group();
+    arm.name = `orbit-${i}`;
+    arm.rotation.y = (i * Math.PI * 2) / count;
+    const scythe = makeScytheBlade(n >= 4);
+    scythe.position.set(0.92, 0.72, 0);
+    arm.add(scythe);
+    g.add(arm);
+  }
+  const trail = mesh(
+    new THREE.TorusGeometry(n >= 4 ? 1.18 : 0.98, n >= 4 ? 0.045 : 0.03, 6, 22),
+    SLASH,
+    0,
+    0.7,
+    0,
+  );
+  trail.rotation.x = Math.PI / 2;
+  trail.name = 'slashTrail';
+  trail.visible = count > 0;
+  g.add(trail);
+  g.visible = count > 0;
+  return g;
+}
+
+export function makeBackpack(level: number): THREE.Group {
+  const g = new THREE.Group();
+  g.name = 'backpack';
+  const n = Math.max(0, Math.floor(level));
+  const tier = n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  g.userData.tier = tier;
+  g.userData.level = n;
+  if (tier === 0) {
+    const sack = mesh(new THREE.SphereGeometry(0.2, 7, 6), lambert(0xc4b48a), 0, 0.78, -0.3);
+    sack.scale.set(1.05, 1.15, 0.72);
+    const tie = mesh(new THREE.TorusGeometry(0.08, 0.018, 4, 8), MAT.wood, 0, 0.96, -0.28);
+    tie.rotation.x = Math.PI / 2;
+    g.add(sack, tie);
+  } else if (tier === 1) {
+    const body = mesh(new THREE.BoxGeometry(0.38, 0.42, 0.22), lambert(0x7a4a28), 0, 0.8, -0.32);
+    const flap = mesh(new THREE.BoxGeometry(0.4, 0.12, 0.24), lambert(0x5a3418), 0, 1.02, -0.32);
+    const strapL = mesh(new THREE.BoxGeometry(0.05, 0.42, 0.04), lambert(0x3b2a1a), -0.12, 0.92, -0.16);
+    const strapR = mesh(new THREE.BoxGeometry(0.05, 0.42, 0.04), lambert(0x3b2a1a), 0.12, 0.92, -0.16);
+    g.add(body, flap, strapL, strapR);
+  } else if (tier === 2) {
+    const frame = mesh(new THREE.BoxGeometry(0.46, 0.52, 0.08), MAT.wood, 0, 0.82, -0.38);
+    const body = mesh(new THREE.BoxGeometry(0.42, 0.48, 0.24), lambert(0x6b4a32), 0, 0.82, -0.3);
+    const strapL = mesh(new THREE.BoxGeometry(0.055, 0.5, 0.04), lambert(0x3b2a1a), -0.14, 0.94, -0.14);
+    const strapR = mesh(new THREE.BoxGeometry(0.055, 0.5, 0.04), lambert(0x3b2a1a), 0.14, 0.94, -0.14);
+    g.add(frame, body, strapL, strapR);
+  } else if (tier === 3) {
+    const frame = mesh(new THREE.BoxGeometry(0.5, 0.58, 0.08), lambert(0x8d939c), 0, 0.84, -0.4);
+    const body = mesh(new THREE.BoxGeometry(0.46, 0.54, 0.26), lambert(0x5a3a22), 0, 0.84, -0.3);
+    const pouchL = mesh(new THREE.BoxGeometry(0.14, 0.22, 0.16), lambert(0x7a4a28), -0.3, 0.72, -0.28);
+    const pouchR = mesh(new THREE.BoxGeometry(0.14, 0.22, 0.16), lambert(0x7a4a28), 0.3, 0.72, -0.28);
+    const strapL = mesh(new THREE.BoxGeometry(0.06, 0.54, 0.04), lambert(0x2a1c10), -0.15, 0.96, -0.14);
+    const strapR = mesh(new THREE.BoxGeometry(0.06, 0.54, 0.04), lambert(0x2a1c10), 0.15, 0.96, -0.14);
+    g.add(frame, body, pouchL, pouchR, strapL, strapR);
+  } else {
+    const frame = mesh(new THREE.BoxGeometry(0.54, 0.62, 0.08), GOLD, 0, 0.86, -0.42);
+    const body = mesh(new THREE.BoxGeometry(0.48, 0.56, 0.28), lambert(0x4a2e18), 0, 0.86, -0.3);
+    const pouchL = mesh(new THREE.BoxGeometry(0.16, 0.24, 0.18), lambert(0x6b4a32), -0.32, 0.74, -0.28);
+    const pouchR = mesh(new THREE.BoxGeometry(0.16, 0.24, 0.18), lambert(0x6b4a32), 0.32, 0.74, -0.28);
+    const trim = mesh(new THREE.BoxGeometry(0.5, 0.05, 0.3), GOLD, 0, 1.16, -0.3);
+    const strapL = mesh(new THREE.BoxGeometry(0.06, 0.56, 0.04), GOLD, -0.16, 0.98, -0.14);
+    const strapR = mesh(new THREE.BoxGeometry(0.06, 0.56, 0.04), GOLD, 0.16, 0.98, -0.14);
+    g.add(frame, body, pouchL, pouchR, trim, strapL, strapR);
+  }
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = false;
+  });
+  return g;
 }
 
 export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja', toolLevel = 0): THREE.Group {
@@ -169,20 +279,21 @@ export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja', toolLeve
   leftArm.name = 'leftArm';
   rightArm.name = 'rightArm';
 
-  const rack = mesh(new THREE.BoxGeometry(0.42, 0.08, 0.22), MAT.wood, 0, 0.92, -0.28);
-  rack.name = 'rack';
+  const backpack = kind === 'johtaja' ? makeBackpack(0) : makeBackpack(1);
   const stack = new THREE.Group();
   stack.name = 'stack';
-  stack.position.set(0, 1.02, -0.3);
+  stack.position.set(0, 1.08, -0.34);
   const cashStack = new THREE.Group();
   cashStack.name = 'cashStack';
-  cashStack.position.set(0.4, 0.98, -0.16);
+  cashStack.position.set(0.42, 1.02, -0.18);
 
   const tool = kind === 'kuljettaja' ? new THREE.Group() : makeHarvestTool(kind === 'johtaja' ? toolLevel : 0);
   tool.name = 'tool';
   if (kind === 'kuljettaja') tool.position.set(0.38, 0.7, 0.08);
+  const orbit = kind === 'johtaja' ? makeOrbitTools(toolLevel) : new THREE.Group();
+  orbit.name = 'orbitTools';
 
-  g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, rack, stack, cashStack, tool);
+  g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, backpack, stack, cashStack, tool, orbit);
   g.userData.kind = kind;
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) o.userData.owned = false;
@@ -536,11 +647,143 @@ export function makeCashPad(): THREE.Group {
   const base = shadowless(new THREE.BoxGeometry(8.6, 0.12, 5.2), lambert(0x1f7a38), 0, 0.06, 0);
   const rim = shadowless(new THREE.BoxGeometry(8.9, 0.1, 5.5), MAT.cash, 0, 0.04, 0);
   g.add(rim, base);
-  const label = makeLabelSprite('Kassa', 'Rahapino');
+  const posts: [number, number][] = [
+    [-4.2, -2.4],
+    [4.2, -2.4],
+    [-4.2, 2.4],
+    [4.2, 2.4],
+  ];
+  for (const [x, z] of posts) {
+    g.add(mesh(new THREE.BoxGeometry(0.16, 0.42, 0.16), MAT.wood, x, 0.22, z));
+  }
+  const label = makeLabelSprite('Raha-alue', 'Kassa');
   label.name = 'label';
   label.position.set(0, 2.7, 0);
   g.add(label);
   return g;
+}
+
+export function makeMarketStall(): THREE.Group {
+  const g = new THREE.Group();
+  const postGeo = new THREE.CylinderGeometry(0.08, 0.1, 2.35, 6);
+  const posts: [number, number][] = [
+    [-1.7, -1.05],
+    [1.7, -1.05],
+    [-1.7, 1.15],
+    [1.7, 1.15],
+  ];
+  for (const [x, z] of posts) g.add(mesh(postGeo, MAT.wood, x, 1.18, z));
+
+  for (let i = 0; i < 8; i++) {
+    const stripe = mesh(
+      new THREE.BoxGeometry(0.48, 0.08, 2.55),
+      i % 2 === 0 ? CANVAS_RED : CANVAS_CREAM,
+      -1.68 + i * 0.48,
+      2.42,
+      0.05,
+    );
+    stripe.rotation.x = -0.18;
+    g.add(stripe);
+  }
+  const valance = mesh(new THREE.BoxGeometry(3.7, 0.22, 0.08), CANVAS_RED, 0, 2.18, 1.28);
+  g.add(valance);
+
+  const counter = mesh(new THREE.BoxGeometry(3.3, 0.16, 0.85), MAT.woodLight, 0, 0.92, 0.55);
+  const counterFront = mesh(new THREE.BoxGeometry(3.3, 0.78, 0.12), MAT.wood, 0, 0.48, 0.96);
+  const shelf = mesh(new THREE.BoxGeometry(3.1, 0.08, 0.7), MAT.wood, 0, 0.42, 0.5);
+  g.add(counter, counterFront, shelf);
+
+  const crateA = makeCrate(-1.15, 0.28, -0.55);
+  const crateB = makeCrate(1.15, 0.28, -0.55);
+  const crateC = makeCrate(0, 0.28, -0.85);
+  g.add(crateA, crateB, crateC);
+
+  for (let i = 0; i < 3; i++) {
+    const sheaf = mesh(new THREE.CylinderGeometry(0.08, 0.11, 0.42, 6), MAT.straw, -1.15, 0.62, -0.55 + (i - 1) * 0.12);
+    sheaf.rotation.z = Math.PI / 2;
+    g.add(sheaf);
+  }
+  g.add(mesh(new THREE.BoxGeometry(0.28, 0.32, 0.2), lambert(0xf3efe2), 1.05, 0.62, -0.55));
+  g.add(mesh(new THREE.BoxGeometry(0.28, 0.32, 0.2), lambert(0xe8e0cc), 1.28, 0.62, -0.42));
+  const loafA = mesh(new THREE.CapsuleGeometry(0.08, 0.22, 3, 6), lambert(0xc9843a), -0.12, 1.08, 0.55);
+  loafA.rotation.z = Math.PI / 2;
+  const loafB = mesh(new THREE.CapsuleGeometry(0.08, 0.22, 3, 6), lambert(0xb8732e), 0.16, 1.08, 0.55);
+  loafB.rotation.z = Math.PI / 2;
+  g.add(loafA, loafB);
+
+  const signPost = mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.5, 5), MAT.wood, 2.05, 0.75, 0.9);
+  const sign = mesh(new THREE.BoxGeometry(1.15, 0.55, 0.08), MAT.woodLight, 2.05, 1.55, 0.9);
+  const emblem = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 8), MAT.straw, 2.05, 1.55, 0.96);
+  emblem.rotation.x = Math.PI / 2;
+  g.add(signPost, sign, emblem);
+
+  g.add(makeLantern(-1.45, 2.05, 1.05), makeLantern(1.45, 2.05, 1.05));
+
+  const border: [number, number, number, number, number][] = [
+    [0, 0.08, 2.15, 4.6, 0.16],
+    [0, 0.08, -1.55, 4.6, 0.16],
+    [-2.3, 0.08, 0.3, 0.16, 3.5],
+    [2.3, 0.08, 0.3, 0.16, 3.5],
+  ];
+  for (const [x, y, z, w, d] of border) {
+    g.add(mesh(new THREE.BoxGeometry(w, 0.12, d), MAT.rock, x, y, z));
+  }
+
+  const drop = new THREE.Group();
+  drop.name = 'marketDrop';
+  drop.position.set(0, 0.18, 1.55);
+  g.add(drop);
+
+  const label = makeLabelSprite('MYYNTI', 'Viljatori');
+  label.position.set(0, 3.35, 0);
+  g.add(label);
+  return g;
+}
+
+function makeCrate(x: number, y: number, z: number): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(0.7, 0.38, 0.55), MAT.woodLight, x, y, z));
+  g.add(mesh(new THREE.BoxGeometry(0.74, 0.05, 0.08), MAT.wood, x, y + 0.18, z + 0.24));
+  return g;
+}
+
+function makeLantern(x: number, y: number, z: number): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.28, 4), MAT.wood, x, y + 0.18, z));
+  g.add(mesh(new THREE.BoxGeometry(0.16, 0.2, 0.16), LANTERN, x, y, z));
+  g.add(mesh(new THREE.BoxGeometry(0.18, 0.04, 0.18), MAT.wood, x, y + 0.12, z));
+  return g;
+}
+
+export function makeStationCrate(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.BoxGeometry(1.7, 0.12, 1.15), MAT.woodLight, 0, 0.08, 0));
+  g.add(mesh(new THREE.BoxGeometry(1.78, 0.22, 0.08), MAT.wood, 0, 0.16, 0.54));
+  g.add(mesh(new THREE.BoxGeometry(1.78, 0.22, 0.08), MAT.wood, 0, 0.16, -0.54));
+  const stack = new THREE.Group();
+  stack.name = 'dropStack';
+  stack.position.set(0, 0.18, 0);
+  g.add(stack);
+  return g;
+}
+
+export function makeDropItem(item: string): THREE.Mesh {
+  if (item === 'jauho') {
+    const sack = mesh(new THREE.BoxGeometry(0.28, 0.22, 0.2), lambert(0xf3efe2));
+    sack.userData.owned = true;
+    return sack;
+  }
+  if (item === 'leipa') {
+    const loaf = mesh(new THREE.CapsuleGeometry(0.08, 0.2, 3, 6), lambert(0xc9843a));
+    loaf.rotation.z = Math.PI / 2;
+    loaf.userData.owned = true;
+    return loaf;
+  }
+  const color = item === 'ohra' ? 0xd9c27a : item === 'maissi' ? 0xf0d24a : item === 'auringonkukka' ? 0xf2b21b : 0xe8c547;
+  const sheaf = mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.34, 6), lambert(color));
+  sheaf.rotation.z = Math.PI / 2;
+  sheaf.userData.owned = true;
+  return sheaf;
 }
 
 export function makeStationPad(color: number): THREE.Mesh {

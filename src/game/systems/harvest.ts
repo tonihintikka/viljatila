@@ -46,24 +46,41 @@ export function updateCrops(state: GameState, dt: number): void {
   }
 }
 
-export function updateHarvest(state: GameState, actor: Actor, dt: number, radius: number, interval: number): void {
+export function updateHarvest(
+  state: GameState,
+  actor: Actor,
+  dt: number,
+  radius: number,
+  interval: number,
+  cuts = 1,
+): void {
   void dt;
   if (actor.carry.length >= actor.capacity || actor.harvestCd > 0) return;
-  let best: { field: Field; stalk: Stalk; d: number } | null = null;
+  const ripe: { field: Field; stalk: Stalk; d: number }[] = [];
   for (const field of state.fields) {
     if (!field.unlocked) continue;
     for (const stalk of field.stalks) {
       if (stalk.growth < 1) continue;
       const d = dist(actor.x, actor.y, stalk.x, stalk.y);
-      if (d <= radius && (!best || d < best.d)) best = { field, stalk, d };
+      if (d <= radius) ripe.push({ field, stalk, d });
     }
   }
-  if (!best) return;
-  best.stalk.growth = 0;
-  actor.carry.push(best.field.crop);
+  if (!ripe.length) return;
+  ripe.sort((a, b) => a.d - b.d);
+  const room = Math.max(0, actor.capacity - actor.carry.length);
+  const take = Math.min(Math.max(1, cuts), room, ripe.length);
+  let harvested = 0;
+  for (let i = 0; i < take; i++) {
+    const hit = ripe[i];
+    hit.stalk.growth = 0;
+    actor.carry.push(hit.field.crop);
+    burst(state, hit.stalk.x, hit.stalk.y, CROPS[hit.field.crop].head, cuts > 2 ? 4 : 6);
+    if (cuts >= 8) burst(state, hit.stalk.x, hit.stalk.y, '#f0c43a', 3);
+    harvested += 1;
+  }
+  if (!harvested) return;
   actor.harvestCd = interval;
   actor.swing = 1;
-  burst(state, best.stalk.x, best.stalk.y, CROPS[best.field.crop].head, 6);
   if (actor === state.player) {
     state.audio.harvest();
     state.audio.stack('grain');
