@@ -136,9 +136,53 @@ export interface Upgrades {
   workerSpeed: number;
 }
 
+export type FlyKind = 'cash' | 'item';
+
+export interface FlyFx {
+  id: number;
+  kind: FlyKind;
+  item?: ItemId;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  t: number;
+  dur: number;
+  arc: number;
+}
+
+export interface PopFx {
+  id: string;
+  x: number;
+  y: number;
+  t: number;
+}
+
+export type BuyerKind = 'asiakas' | 'pakettiauto' | 'kuormaauto';
+export type BuyerPhase = 'arrive' | 'buy' | 'depart';
+
+export interface Buyer {
+  id: number;
+  kind: BuyerKind;
+  x: number;
+  y: number;
+  facing: number;
+  phase: BuyerPhase;
+  wait: number;
+  outfit: number;
+  carrying: boolean;
+  fromLeft: boolean;
+}
+
+export interface MarketGood {
+  item: ItemId;
+  age: number;
+}
+
 export interface SaveData {
   version: 1;
   coins: number;
+  cashPile: number;
   upgrades: Upgrades;
   pads: Record<string, { remaining: number; unlocked: boolean; level: number }>;
   fields: Record<string, number[]>;

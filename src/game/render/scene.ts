@@ -1,0 +1,119 @@
+import * as THREE from 'three';
+import { wx, wz } from '../config';
+import type { Quality, RenderState } from './types';
+
+export class SceneRig {
+  readonly renderer: THREE.WebGLRenderer;
+  readonly scene = new THREE.Scene();
+  readonly camera: THREE.PerspectiveCamera;
+  readonly sun: THREE.DirectionalLight;
+  readonly hemi: THREE.HemisphereLight;
+  readonly quality: Quality = { dpr: 2, shadows: true, cropStride: 1, decor: true };
+  private follow = new THREE.Vector3();
+  private look = new THREE.Vector3();
+  private cameraReady = false;
+  private frameMs: number[] = [];
+  private lastQualityCheck = 0;
+  private canvas: HTMLCanvasElement;
+
+  constructor(canvas: HTMLCanvasElement) {
+    this.canvas = canvas;
+    this.renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+    this.renderer.shadowMap.enabled = true;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setClearColor(0xf0c98a, 1);
+
+    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 280);
+    this.scene.fog = new THREE.Fog(0xf0c98a, 42, 118);
+    this.scene.background = new THREE.Color(0xf0c98a);
+
+    this.hemi = new THREE.HemisphereLight(0xffe2b0, 0x4d7a32, 0.95);
+    this.sun = new THREE.DirectionalLight(0xffd19a, 1.35);
+    this.sun.position.set(18, 28, 12);
+    this.sun.castShadow = true;
+    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.camera.near = 2;
+    this.sun.shadow.camera.far = 80;
+    this.sun.shadow.camera.left = -28;
+    this.sun.shadow.camera.right = 28;
+    this.sun.shadow.camera.top = 28;
+    this.sun.shadow.camera.bottom = -28;
+    this.sun.shadow.bias = -0.0008;
+    this.scene.add(this.hemi, this.sun, this.sun.target);
+  }
+
+  resize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, this.quality.dpr);
+    this.renderer.setPixelRatio(dpr);
+    this.renderer.setSize(w, h, false);
+    this.canvas.style.width = `${w}px`;
+    this.canvas.style.height = `${h}px`;
+    this.camera.aspect = w / Math.max(1, h);
+    this.camera.fov = w < 520 ? 52 : 46;
+    this.camera.updateProjectionMatrix();
+  }
+
+  updateCamera(state: RenderState): void {
+    const px = wx(state.player.x);
+    const pz = wz(state.player.y);
+    const dist = state.canvasW < 520 ? 17.2 : 18.8;
+    const height = state.canvasW < 520 ? 13.8 : 15.2;
+    const target = new THREE.Vector3(px + dist * 0.4, height, pz + dist * 0.62);
+    const lookTarget = new THREE.Vector3(px, 1.15, pz - 1.6);
+    if (!this.cameraReady) {
+      this.follow.copy(target);
+      this.look.copy(lookTarget);
+      this.cameraReady = true;
+    } else {
+      this.follow.lerp(target, Math.min(1, state.dt * 3.8));
+      this.look.lerp(lookTarget, Math.min(1, state.dt * 5.2));
+    }
+    this.camera.position.copy(this.follow);
+    this.camera.lookAt(this.look);
+    this.sun.position.set(px + 16, 26, pz + 10);
+    this.sun.target.position.set(px, 0, pz);
+    this.sun.target.updateMatrixWorld();
+  }
+
+  trackQuality(ms: number, time: number): void {
+    this.frameMs.push(ms);
+    if (this.frameMs.length > 45) this.frameMs.shift();
+    if (time - this.lastQualityCheck < 1.6 || this.frameMs.length < 30) return;
+    this.lastQualityCheck = time;
+    const avg = this.frameMs.reduce((a, b) => a + b, 0) / this.frameMs.length;
+    if (avg < 22) return;
+    if (this.quality.dpr > 1.25) {
+      this.quality.dpr = 1.25;
+      this.resize();
+      return;
+    }
+    if (this.quality.shadows) {
+      this.quality.shadows = false;
+      this.renderer.shadowMap.enabled = false;
+      this.sun.castShadow = false;
+      return;
+    }
+    if (this.quality.cropStride < 2) {
+      this.quality.cropStride = 2;
+      return;
+    }
+    if (this.quality.decor) this.quality.decor = false;
+  }
+
+  worldToScreen(x: number, y: number): { x: number; y: number } {
+    const v = new THREE.Vector3(wx(x), 0.6, wz(y));
+    v.project(this.camera);
+    return {
+      x: (v.x * 0.5 + 0.5) * window.innerWidth,
+      y: (-v.y * 0.5 + 0.5) * window.innerHeight,
+    };
+  }
+}

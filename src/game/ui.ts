@@ -18,7 +18,7 @@ export class GameUI {
   }
 
   updateHud(hud: HudSnapshot): void {
-    this.coinsEl.textContent = String(Math.floor(hud.coins));
+    this.coinsEl.textContent = String(Math.floor(Number.isFinite(hud.coins) ? hud.coins : 0));
     this.carryEl.textContent = `${hud.carry}/${hud.capacity}`;
     this.levelEl.textContent = `Taso ${hud.level}`;
     this.muteBtn.textContent = hud.muted ? 'Pois' : 'Ääni';

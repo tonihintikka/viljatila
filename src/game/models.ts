@@ -1,0 +1,485 @@
+import * as THREE from 'three';
+
+const lambert = (color: number, extras: THREE.MeshLambertMaterialParameters = {}) =>
+  new THREE.MeshLambertMaterial({ color, flatShading: true, ...extras });
+
+export const MAT = {
+  grass: lambert(0x4ea33c),
+  grassDark: lambert(0x3d8a32),
+  dirt: lambert(0xc4a46a),
+  dirtDark: lambert(0x8a6232),
+  wood: lambert(0x8a5428),
+  woodLight: lambert(0xb07a3c),
+  barn: lambert(0xc0392b),
+  barnDark: lambert(0x8e241e),
+  trim: lambert(0xf4ead0),
+  roof: lambert(0x6b2e22),
+  skin: lambert(0xf0c7a0),
+  overalls: lambert(0x2f5f9a),
+  straw: lambert(0xe8c547),
+  renki: lambert(0x3d7a32),
+  kuljettaja: lambert(0xd07a28),
+  hatRenki: lambert(0xc4a574),
+  mill: lambert(0xd9c7a0),
+  bakery: lambert(0xc9843a),
+  silo: lambert(0xcfd6dc),
+  siloDark: lambert(0x9aa6b0),
+  tractor: lambert(0xc0392b),
+  combine: lambert(0xd4a017),
+  tire: lambert(0x1a1a1a),
+  cash: new THREE.MeshLambertMaterial({ color: 0x2fbf5a, emissive: 0x146b32, emissiveIntensity: 0.28, flatShading: true }),
+  leaf: lambert(0x2f7a34),
+  leafLite: lambert(0x4ea33c),
+  rock: lambert(0x8b8f86),
+  pad: lambert(0xf4ead0),
+  padGlow: new THREE.MeshLambertMaterial({
+    color: 0xf0c43a,
+    emissive: 0xf0c43a,
+    emissiveIntensity: 0.35,
+    flatShading: true,
+  }),
+  window: lambert(0xd9c79a),
+  smoke: new THREE.MeshLambertMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.55, flatShading: true }),
+};
+
+function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.castShadow = true;
+  m.receiveShadow = true;
+  return m;
+}
+
+function shadowless(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
+  const m = new THREE.Mesh(geo, mat);
+  m.position.set(x, y, z);
+  m.receiveShadow = true;
+  return m;
+}
+
+export function makeLabelSprite(text: string, sub = '', width = 256, height = 96): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, width, height);
+  ctx.fillStyle = 'rgba(28,42,22,0.78)';
+  roundRect(ctx, 8, 10, width - 16, height - 20, 18);
+  ctx.fill();
+  ctx.fillStyle = '#fff6dc';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 28px Trebuchet MS, sans-serif';
+  ctx.fillText(text, width / 2, sub ? 46 : 58);
+  if (sub) {
+    ctx.font = '22px Trebuchet MS, sans-serif';
+    ctx.fillStyle = '#f0c43a';
+    ctx.fillText(sub, width / 2, 74);
+  }
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(3.4, 1.28, 1);
+  sprite.userData.canvas = canvas;
+  sprite.userData.tex = tex;
+  return sprite;
+}
+
+export function updateLabelSprite(sprite: THREE.Sprite, text: string, sub = ''): void {
+  const canvas = sprite.userData.canvas as HTMLCanvasElement;
+  const tex = sprite.userData.tex as THREE.CanvasTexture;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.fillStyle = 'rgba(28,42,22,0.78)';
+  roundRect(ctx, 8, 10, canvas.width - 16, canvas.height - 20, 18);
+  ctx.fill();
+  ctx.fillStyle = '#fff6dc';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 28px Trebuchet MS, sans-serif';
+  ctx.fillText(text, canvas.width / 2, sub ? 46 : 58);
+  if (sub) {
+    ctx.font = '22px Trebuchet MS, sans-serif';
+    ctx.fillStyle = '#f0c43a';
+    ctx.fillText(sub, canvas.width / 2, 74);
+  }
+  tex.needsUpdate = true;
+}
+
+function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + h, r);
+  ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja'): THREE.Group {
+  const g = new THREE.Group();
+  const bodyMat = kind === 'johtaja' ? MAT.overalls : kind === 'renki' ? MAT.renki : MAT.kuljettaja;
+  const hatMat = kind === 'johtaja' ? MAT.straw : kind === 'renki' ? MAT.hatRenki : lambert(0x6b3e12);
+
+  const leftLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x3b2a1a), -0.12, 0.28, 0);
+  const rightLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x3b2a1a), 0.12, 0.28, 0);
+  leftLeg.name = 'leftLeg';
+  rightLeg.name = 'rightLeg';
+
+  const torso = mesh(new THREE.CapsuleGeometry(0.28, 0.38, 4, 8), bodyMat, 0, 0.78, 0);
+  torso.name = 'torso';
+  const head = mesh(new THREE.SphereGeometry(0.22, 10, 8), MAT.skin, 0, 1.22, 0);
+  const brim = mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.04, 10), hatMat, 0, 1.38, 0);
+  const crown = mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.16, 8), hatMat, 0, 1.48, 0);
+
+  const leftArm = mesh(new THREE.CapsuleGeometry(0.07, 0.28, 3, 6), bodyMat, -0.34, 0.82, 0);
+  const rightArm = mesh(new THREE.CapsuleGeometry(0.07, 0.28, 3, 6), bodyMat, 0.34, 0.82, 0);
+  leftArm.name = 'leftArm';
+  rightArm.name = 'rightArm';
+
+  const rack = mesh(new THREE.BoxGeometry(0.42, 0.08, 0.22), MAT.wood, 0, 0.92, -0.28);
+  rack.name = 'rack';
+  const stack = new THREE.Group();
+  stack.name = 'stack';
+  stack.position.set(0, 1.02, -0.3);
+  const cashStack = new THREE.Group();
+  cashStack.name = 'cashStack';
+  cashStack.position.set(0.4, 0.98, -0.16);
+
+  const tool = new THREE.Group();
+  tool.name = 'tool';
+  tool.position.set(0.38, 0.7, 0.08);
+  if (kind !== 'kuljettaja') {
+    const handle = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5), MAT.woodLight, 0, 0.1, 0);
+    handle.rotation.z = 0.4;
+    const blade = mesh(new THREE.TorusGeometry(0.16, 0.025, 4, 8, Math.PI), lambert(0xd9c27a), 0.12, 0.42, 0);
+    blade.rotation.z = -0.4;
+    tool.add(handle, blade);
+  }
+
+  g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, rack, stack, cashStack, tool);
+  g.userData.kind = kind;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = false;
+  });
+  return g;
+}
+
+const CUSTOMER_OUTFITS = [0xc45c4a, 0x3d6ea8, 0xd4a017, 0x6b4c9a, 0x2f8f7a, 0xc46b2c];
+
+export function makeCustomer(outfit: number): THREE.Group {
+  const g = new THREE.Group();
+  const cloth = lambert(CUSTOMER_OUTFITS[outfit % CUSTOMER_OUTFITS.length]);
+  const leftLeg = mesh(new THREE.CapsuleGeometry(0.08, 0.26, 3, 6), lambert(0x3b2a1a), -0.11, 0.26, 0);
+  const rightLeg = mesh(new THREE.CapsuleGeometry(0.08, 0.26, 3, 6), lambert(0x3b2a1a), 0.11, 0.26, 0);
+  leftLeg.name = 'leftLeg';
+  rightLeg.name = 'rightLeg';
+  const torso = mesh(new THREE.CapsuleGeometry(0.24, 0.34, 4, 8), cloth, 0, 0.72, 0);
+  const head = mesh(new THREE.SphereGeometry(0.2, 8, 7), MAT.skin, 0, 1.14, 0);
+  const hair = mesh(new THREE.SphereGeometry(0.18, 7, 6), lambert(outfit % 2 === 0 ? 0x3b2a1a : 0xc4a574), 0, 1.26, 0);
+  const leftArm = mesh(new THREE.CapsuleGeometry(0.06, 0.26, 3, 6), cloth, -0.3, 0.76, 0);
+  const rightArm = mesh(new THREE.CapsuleGeometry(0.06, 0.26, 3, 6), cloth, 0.3, 0.76, 0);
+  leftArm.name = 'leftArm';
+  rightArm.name = 'rightArm';
+  const bag = mesh(new THREE.BoxGeometry(0.22, 0.26, 0.14), lambert(0xc4a574), 0.28, 0.62, 0.08);
+  bag.name = 'bag';
+  bag.visible = false;
+  g.add(leftLeg, rightLeg, torso, head, hair, leftArm, rightArm, bag);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = true;
+  });
+  return g;
+}
+
+export function makeVan(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(1.5, 0.85, 2.8), lambert(0x3d6ea8), 0, 0.85, 0);
+  const cab = mesh(new THREE.BoxGeometry(1.4, 0.7, 0.9), lambert(0x2c3e50), 0, 1.35, 0.85);
+  const bed = mesh(new THREE.BoxGeometry(1.35, 0.18, 1.3), MAT.woodLight, 0, 0.95, -0.7);
+  bed.name = 'bed';
+  const cargo = new THREE.Group();
+  cargo.name = 'cargo';
+  cargo.position.set(0, 1.15, -0.7);
+  for (const [x, z] of [
+    [-0.7, 0.85],
+    [0.7, 0.85],
+    [-0.7, -0.9],
+    [0.7, -0.9],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 8), MAT.tire, x, 0.28, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(body, cab, bed, cargo);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = o.material !== MAT.tire && o.material !== MAT.woodLight;
+  });
+  return g;
+}
+
+export function makeTruck(): THREE.Group {
+  const g = new THREE.Group();
+  const cab = mesh(new THREE.BoxGeometry(1.7, 1.15, 1.2), lambert(0xc45c4a), 0, 1.15, 1.35);
+  const box = mesh(new THREE.BoxGeometry(1.85, 1.35, 2.8), lambert(0xf4ead0), 0, 1.25, -0.55);
+  const cargo = new THREE.Group();
+  cargo.name = 'cargo';
+  cargo.position.set(0, 1.15, -0.4);
+  for (const [x, z] of [
+    [-0.85, 1.25],
+    [0.85, 1.25],
+    [-0.85, -0.2],
+    [0.85, -0.2],
+    [-0.85, -1.35],
+    [0.85, -1.35],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8), MAT.tire, x, 0.34, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(cab, box, cargo);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = o.material !== MAT.tire;
+  });
+  return g;
+}
+
+export function makeBarn(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(8.4, 4.2, 6.2), MAT.barn, 0, 2.1, 0);
+  const trimL = mesh(new THREE.BoxGeometry(0.28, 4.2, 6.24), MAT.trim, -4.1, 2.1, 0);
+  const trimR = mesh(new THREE.BoxGeometry(0.28, 4.2, 6.24), MAT.trim, 4.1, 2.1, 0);
+  const roofL = mesh(new THREE.BoxGeometry(8.8, 0.22, 4.4), MAT.roof, 0, 5.05, -1.45);
+  roofL.rotation.x = 0.62;
+  const roofR = mesh(new THREE.BoxGeometry(8.8, 0.22, 4.4), MAT.roof, 0, 5.05, 1.45);
+  roofR.rotation.x = -0.62;
+  const ridge = mesh(new THREE.BoxGeometry(8.9, 0.18, 0.28), MAT.trim, 0, 6.15, 0);
+  const door = mesh(new THREE.BoxGeometry(1.8, 2.6, 0.12), MAT.trim, 0, 1.3, 3.16);
+  const doorBar = mesh(new THREE.BoxGeometry(1.8, 0.12, 0.14), MAT.barnDark, 0, 1.3, 3.2);
+  const winL = mesh(new THREE.BoxGeometry(1.1, 0.9, 0.1), MAT.window, -2.4, 2.6, 3.16);
+  const winR = mesh(new THREE.BoxGeometry(1.1, 0.9, 0.1), MAT.window, 2.4, 2.6, 3.16);
+  g.add(body, trimL, trimR, roofL, roofR, ridge, door, doorBar, winL, winR);
+  const label = makeLabelSprite('VILJAVARASTO', 'Myynti');
+  label.position.set(0, 7.4, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeMill(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.CylinderGeometry(1.5, 2.3, 4.4, 8), MAT.mill, 0, 2.2, 0);
+  const roof = mesh(new THREE.ConeGeometry(2.1, 1.4, 8), MAT.roof, 0, 5.05, 0);
+  const hub = new THREE.Group();
+  hub.name = 'sails';
+  hub.position.set(0, 3.5, 2.15);
+  const axle = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.4, 6), MAT.wood, 0, 0, 0.1);
+  axle.rotation.x = Math.PI / 2;
+  hub.add(axle);
+  for (let i = 0; i < 4; i++) {
+    const sail = mesh(new THREE.BoxGeometry(0.28, 2.5, 0.08), MAT.trim, 0, 1.15, 0.22);
+    const arm = new THREE.Group();
+    arm.rotation.z = (i * Math.PI) / 2;
+    arm.add(sail);
+    hub.add(arm);
+  }
+  g.add(body, roof, hub);
+  const label = makeLabelSprite('Mylly');
+  label.position.set(0, 6.4, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeBakery(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(6.6, 3.4, 5.2), MAT.bakery, 0, 1.7, 0);
+  const roof = mesh(new THREE.BoxGeometry(7.2, 0.4, 5.8), MAT.roof, 0, 3.55, 0);
+  const door = mesh(new THREE.BoxGeometry(1.3, 2.1, 0.1), lambert(0x5a2a16), 0, 1.05, 2.66);
+  const winL = mesh(new THREE.BoxGeometry(1.2, 1.0, 0.1), MAT.trim, -2.0, 2.1, 2.66);
+  const winR = mesh(new THREE.BoxGeometry(1.2, 1.0, 0.1), MAT.trim, 2.0, 2.1, 2.66);
+  const chimney = mesh(new THREE.BoxGeometry(0.7, 1.6, 0.7), MAT.barnDark, 2.2, 4.3, -1.2);
+  chimney.name = 'chimney';
+  const smoke = new THREE.Group();
+  smoke.name = 'smoke';
+  smoke.position.set(2.2, 5.2, -1.2);
+  for (let i = 0; i < 4; i++) {
+    const puff = shadowless(new THREE.SphereGeometry(0.22 + i * 0.05, 6, 5), MAT.smoke, 0, i * 0.38, 0);
+    puff.userData.baseY = i * 0.38;
+    smoke.add(puff);
+  }
+  g.add(body, roof, door, winL, winR, chimney, smoke);
+  const label = makeLabelSprite('Leipomo');
+  label.position.set(0, 5.4, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeSilo(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.CylinderGeometry(1.35, 1.45, 5.2, 10), MAT.silo, 0, 2.6, 0);
+  const cap = mesh(new THREE.SphereGeometry(1.38, 10, 6, 0, Math.PI * 2, 0, Math.PI / 2), MAT.siloDark, 0, 5.2, 0);
+  g.add(body, cap);
+  const label = makeLabelSprite('Siilo');
+  label.position.set(0, 6.6, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeScenicWindmill(): THREE.Group {
+  const g = makeMill();
+  g.scale.setScalar(0.72);
+  return g;
+}
+
+export function makeTractor(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(1.5, 0.7, 2.3), MAT.tractor, 0, 0.85, 0);
+  const cab = mesh(new THREE.BoxGeometry(1.2, 0.8, 1.0), lambert(0x2c3e50), 0, 1.5, -0.35);
+  const hood = mesh(new THREE.BoxGeometry(1.3, 0.45, 0.8), MAT.barnDark, 0, 1.05, 0.7);
+  const header = mesh(new THREE.BoxGeometry(2.6, 0.28, 0.55), MAT.straw, 0, 0.45, 1.45);
+  header.name = 'header';
+  const wheels: THREE.Mesh[] = [];
+  const positions: [number, number, number, number][] = [
+    [-0.85, 0.42, 0.7, 0.42],
+    [0.85, 0.42, 0.7, 0.42],
+    [-0.9, 0.55, -0.75, 0.55],
+    [0.9, 0.55, -0.75, 0.55],
+  ];
+  for (const [x, y, z, r] of positions) {
+    const w = mesh(new THREE.CylinderGeometry(r, r, 0.28, 8), MAT.tire, x, y, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    wheels.push(w);
+    g.add(w);
+  }
+  g.add(body, cab, hood, header);
+  g.userData.wheels = wheels;
+  return g;
+}
+
+export function makeCombine(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(2.1, 1.1, 3.2), MAT.combine, 0, 1.05, 0);
+  const cab = mesh(new THREE.BoxGeometry(1.4, 0.9, 1.1), lambert(0x2c3e50), 0, 1.9, -0.6);
+  const reel = new THREE.Group();
+  reel.name = 'reel';
+  reel.position.set(0, 0.85, 1.9);
+  const drum = mesh(new THREE.CylinderGeometry(0.42, 0.42, 2.8, 8), MAT.trim);
+  drum.rotation.z = Math.PI / 2;
+  reel.add(drum);
+  for (let i = 0; i < 6; i++) {
+    const bar = mesh(new THREE.BoxGeometry(2.8, 0.06, 0.08), MAT.wood, 0, 0, 0);
+    bar.rotation.x = (i * Math.PI) / 3;
+    reel.add(bar);
+  }
+  const header = mesh(new THREE.BoxGeometry(3.1, 0.3, 0.7), MAT.straw, 0, 0.4, 1.7);
+  for (const [x, z, r] of [
+    [-1.15, 0.9, 0.48],
+    [1.15, 0.9, 0.48],
+    [-1.15, -1.05, 0.55],
+    [1.15, -1.05, 0.55],
+  ] as [number, number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(r, r, 0.3, 8), MAT.tire, x, r, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(body, cab, reel, header);
+  return g;
+}
+
+export function makeTree(variant = 0): THREE.Group {
+  const g = new THREE.Group();
+  const trunk = mesh(new THREE.CylinderGeometry(0.16, 0.22, 1.1, 5), MAT.wood, 0, 0.55, 0);
+  const crown = mesh(
+    new THREE.ConeGeometry(0.9 + (variant % 3) * 0.12, 1.8 + (variant % 2) * 0.3, 6),
+    variant % 2 === 0 ? MAT.leaf : MAT.leafLite,
+    0,
+    1.9,
+    0,
+  );
+  const crown2 = mesh(new THREE.ConeGeometry(0.7, 1.2, 6), MAT.leafLite, 0, 2.6, 0);
+  g.add(trunk, crown, crown2);
+  return g;
+}
+
+export function makeBush(): THREE.Group {
+  const g = new THREE.Group();
+  g.add(mesh(new THREE.SphereGeometry(0.42, 6, 5), MAT.leaf, 0, 0.32, 0));
+  g.add(mesh(new THREE.SphereGeometry(0.3, 6, 5), MAT.leafLite, 0.28, 0.28, 0.1));
+  return g;
+}
+
+export function makeRock(): THREE.Mesh {
+  return mesh(new THREE.DodecahedronGeometry(0.38, 0), MAT.rock, 0, 0.22, 0);
+}
+
+export function makeFencePost(): THREE.Mesh {
+  return mesh(new THREE.BoxGeometry(0.12, 0.85, 0.12), MAT.woodLight, 0, 0.42, 0);
+}
+
+export function makeUnlockPad(): THREE.Group {
+  const g = new THREE.Group();
+  const base = shadowless(new THREE.CylinderGeometry(1.15, 1.15, 0.12, 16), MAT.pad, 0, 0.06, 0);
+  const ring = shadowless(new THREE.TorusGeometry(1.12, 0.07, 6, 20), MAT.padGlow, 0, 0.14, 0);
+  ring.rotation.x = Math.PI / 2;
+  const fill = shadowless(new THREE.CylinderGeometry(0.95, 0.95, 0.04, 16), MAT.padGlow, 0, 0.13, 0);
+  fill.name = 'fill';
+  fill.scale.set(0.05, 1, 0.05);
+  g.add(base, ring, fill);
+  const label = makeLabelSprite('Avaa', '0 €');
+  label.position.set(0, 2.1, 0);
+  label.name = 'label';
+  g.add(label);
+  return g;
+}
+
+export function makeCashPad(): THREE.Group {
+  const g = new THREE.Group();
+  const base = shadowless(new THREE.BoxGeometry(8.6, 0.12, 5.2), lambert(0x1f7a38), 0, 0.06, 0);
+  const rim = shadowless(new THREE.BoxGeometry(8.9, 0.1, 5.5), MAT.cash, 0, 0.04, 0);
+  g.add(rim, base);
+  const label = makeLabelSprite('Kassa', 'Rahapino');
+  label.name = 'label';
+  label.position.set(0, 2.7, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeStationPad(color: number): THREE.Mesh {
+  return shadowless(new THREE.BoxGeometry(2.4, 0.08, 1.6), lambert(color), 0, 0.04, 0);
+}
+
+export function cropGeometry(): THREE.BufferGeometry {
+  const stem = new THREE.CylinderGeometry(0.035, 0.05, 0.78, 5);
+  stem.translate(0, 0.39, 0);
+  const head = new THREE.SphereGeometry(0.11, 6, 5);
+  head.scale(0.85, 1.85, 0.85);
+  head.translate(0, 0.88, 0);
+  return mergeGeometries([stem, head]);
+}
+
+function mergeGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+  const merged = new THREE.BufferGeometry();
+  const positions: number[] = [];
+  const normals: number[] = [];
+  for (const geo of geos) {
+    const g = geo.index ? geo.toNonIndexed() : geo;
+    const pos = g.getAttribute('position');
+    const nor = g.getAttribute('normal');
+    for (let i = 0; i < pos.count; i++) {
+      positions.push(pos.getX(i), pos.getY(i), pos.getZ(i));
+      normals.push(nor.getX(i), nor.getY(i), nor.getZ(i));
+    }
+  }
+  merged.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  merged.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  return merged;
+}
+
+export function cashGeometry(): THREE.BufferGeometry {
+  return new THREE.BoxGeometry(0.52, 0.12, 0.3);
+}
+
+export function bundleGeometry(): THREE.BufferGeometry {
+  return new THREE.BoxGeometry(0.28, 0.12, 0.18);
+}

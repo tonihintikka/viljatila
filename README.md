@@ -1,8 +1,8 @@
 # Viljatila
 
-Mobiilipeukalolla ohjattava viljan keräys- ja maatilapeli (PWA).
+Mobiilipeukalolla ohjattava viljan keräys- ja maatilapeli (PWA). Tyylitelty low-poly 3D-maatila Three.js/WebGL2-näkymällä.
 
-Ohjaa johtajaa virtuaalisella peukalotikulla, korjaa kypsää viljaa, myy sato Viljavarastolla ja avaa uusia peltoja, myllyn, leipomon, henkilökuntaa ja koneita.
+Ohjaa johtajaa virtuaalisella peukalotikulla, korjaa kypsää viljaa, pinoa sato selkään, myy Viljavarastolla ja kerää fyysinen rahapino Kassalta. Avaa uusia peltoja, myllyn, leipomon, henkilökuntaa ja koneita.
 
 ## Kehitys
 

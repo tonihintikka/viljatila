@@ -4,7 +4,17 @@ export const SAVE_KEY = 'viljatila-save-v1';
 
 export const WORLD = { w: 2100, h: 1960 };
 
+export const WORLD_SCALE = 0.058;
+
 export const PLAYER_RADIUS = 16;
+
+export function wx(x: number): number {
+  return x * WORLD_SCALE;
+}
+
+export function wz(y: number): number {
+  return y * WORLD_SCALE;
+}
 
 export const CROPS: Record<CropId, CropDef> = {
   vehna: { id: 'vehna', name: 'Vehnä', value: 2, growSeconds: 7.5, stem: '#6aa33a', head: '#e8c547' },
@@ -65,6 +75,13 @@ export function workerSpeedFor(level: number): number {
 
 export const BARN = { x: 900, y: 250, w: 200, h: 150 };
 export const SELL_ZONE = { x: 860, y: 410, w: 180, h: 78 };
+export const CASH_PAD = { x: 868, y: 498, w: 164, h: 100 };
+export const CASH_PICKUP_RADIUS = 128;
+export const ROAD = { x: 40, y: 392, w: 2020, h: 52 };
+export const MARKET_STAND = { x: 1008, y: 448 };
+export const LOADING_BAY = { x: 1124, y: 418 };
+export const ROAD_LEFT = { x: 640, y: 418 };
+export const ROAD_RIGHT = { x: 1380, y: 418 };
 export const MILL = { x: 430, y: 300, w: 150, h: 150 };
 export const MILL_IN = { x: 400, y: 460, w: 90, h: 54 };
 export const MILL_OUT = { x: 510, y: 460, w: 90, h: 54 };
