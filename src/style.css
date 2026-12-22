@@ -23,6 +23,13 @@
 }
 
 html,
+body,
+#app,
+#game {
+  touch-action: none;
+}
+
+html,
 body {
   margin: 0;
   padding: 0;
@@ -33,7 +40,6 @@ body {
   background: #2f6428;
   color: var(--cream);
   font-family: var(--font);
-  touch-action: none;
   user-select: none;
   -webkit-user-select: none;
   -webkit-touch-callout: none;
@@ -41,7 +47,6 @@ body {
 
 button,
 .modal,
-.modal-card,
 .thumb-bar,
 .buy-btn,
 .close-btn,
@@ -51,9 +56,15 @@ button,
 .thumb-btn,
 .menu-row,
 .chip-btn,
+#hud,
+#thumb-bar,
+#btn-farm-menu,
 #btn-prestige-start,
 #btn-prestige-yes,
-#btn-prestige-no {
+#btn-prestige-no,
+#btn-reset,
+#btn-reset-yes,
+#btn-reset-no {
   touch-action: manipulation;
 }
 
@@ -66,13 +77,15 @@ button,
   position: fixed;
   inset: 0;
   overflow: hidden;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 #game {
   display: block;
   width: 100%;
   height: 100%;
-  touch-action: none;
 }
 
 #floaters {
@@ -812,10 +825,23 @@ button,
   border-radius: 12px;
 }
 
+.settings-note {
+  font-size: 14px;
+}
+
+.reset-confirm-card,
 #reset-confirm {
-  background: rgba(180, 51, 42, 0.08);
-  padding: 10px;
+  background: rgba(180, 51, 42, 0.1);
+  padding: 12px;
   border-radius: 12px;
+  border: 1px solid rgba(180, 51, 42, 0.28);
+}
+
+.reset-yes-btn,
+#btn-reset-yes {
+  min-height: var(--tap);
+  font-weight: 800;
+  box-shadow: 0 0 0 2px rgba(240, 196, 58, 0.9);
 }
 
 .contract-row {

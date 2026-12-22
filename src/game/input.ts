@@ -12,6 +12,7 @@ export class InputController {
 
   private keys = new Set<string>();
   private pointerId: number | null = null;
+  private lastTapAt = 0;
   private readonly canvas: HTMLCanvasElement;
   private readonly joystick: HTMLElement;
   private readonly knobEl: HTMLElement;
@@ -54,24 +55,7 @@ export class InputController {
   }
 
   private bind(): void {
-    const prevent = (e: Event) => e.preventDefault();
-    document.addEventListener('gesturestart', prevent);
-    document.addEventListener(
-      'touchmove',
-      (e) => {
-        if (isUiTarget(e.target)) return;
-        e.preventDefault();
-      },
-      { passive: false },
-    );
-    document.addEventListener(
-      'touchstart',
-      (e) => {
-        if (isUiTarget(e.target)) return;
-        if (e.touches.length > 1) e.preventDefault();
-      },
-      { passive: false },
-    );
+    this.bindZoomLock();
 
     this.canvas.addEventListener('pointerdown', (e) => this.onDown(e));
     window.addEventListener('pointermove', (e) => this.onMove(e));
@@ -87,6 +71,52 @@ export class InputController {
       this.keys.add(k);
     });
     window.addEventListener('keyup', (e) => this.keys.delete(e.key.toLowerCase()));
+  }
+
+  private bindZoomLock(): void {
+    const opts: AddEventListenerOptions = { passive: false, capture: true };
+    const prevent = (e: Event) => {
+      e.preventDefault();
+    };
+    document.addEventListener('gesturestart', prevent, opts);
+    document.addEventListener('gesturechange', prevent, opts);
+    document.addEventListener('gestureend', prevent, opts);
+
+    const blockPinch = (e: TouchEvent) => {
+      if (e.touches.length > 1) {
+        e.preventDefault();
+        this.cancel();
+      }
+    };
+    document.addEventListener('touchstart', blockPinch, opts);
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        if (e.touches.length > 1) {
+          e.preventDefault();
+          this.cancel();
+          return;
+        }
+        if (isUiTarget(e.target)) return;
+        e.preventDefault();
+      },
+      opts,
+    );
+    document.addEventListener(
+      'touchend',
+      (e) => {
+        const now = Date.now();
+        if (isTextInput(e.target)) {
+          this.lastTapAt = now;
+          return;
+        }
+        if (now - this.lastTapAt > 0 && now - this.lastTapAt < 300 && !isInteractiveTarget(e.target)) {
+          e.preventDefault();
+        }
+        this.lastTapAt = now;
+      },
+      opts,
+    );
   }
 
   private onDown(e: PointerEvent): void {
@@ -141,4 +171,12 @@ export function isUiTarget(target: EventTarget | null): boolean {
       ),
     )
   );
+}
+
+function isTextInput(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && Boolean(target.closest('input, textarea, select, [contenteditable="true"]'));
+}
+
+function isInteractiveTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && Boolean(target.closest('button, a, input, textarea, select, label, [role="button"]'));
 }
