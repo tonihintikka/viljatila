@@ -3,7 +3,6 @@ import {
   LICENSE_ORDER,
   STAFF_TOOL_LEVEL,
   UPGRADE_INFO,
-  capacityFor,
   createPads,
   licenseCost,
   processorCap,
@@ -15,6 +14,7 @@ import type { BuildingId, LicenseId, UnlockPad, UpgradeId } from '../types';
 import { shouldShowReturnCard } from '../ui/returnCard';
 import { burst, spawnFly } from './fx';
 import { spendCash, spendableCash } from './treasury';
+import { applyCrateCapacity } from './weatherAndCrates';
 import { spawnMachine, spawnWorker } from './workers';
 
 export function createWorldPads(state: GameState): void {
@@ -228,8 +228,7 @@ export function buyLicense(state: GameState, id: LicenseId): void {
 }
 
 export function refreshCapacity(state: GameState): void {
-  const silo = Boolean(state.pads.find((p) => p.id === 'unlock-silo')?.unlocked);
-  state.player.capacity = capacityFor(state.save.upgrades.capacity, silo);
+  applyCrateCapacity(state);
 }
 
 export function farmLevel(state: GameState): number {

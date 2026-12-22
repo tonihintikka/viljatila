@@ -22,6 +22,7 @@ import type { Actor, ItemId, Processor } from '../types';
 import { feverValueMul } from './comboFever';
 import { noteSale } from './duties';
 import { spawnFly } from './fx';
+import { noteContractDeliver } from './sessionContracts';
 
 const SHOP_GOODS: ItemId[] = ['leipa', 'oljy', 'tilajuoma', 'mansikka', 'auringonkukka'];
 
@@ -50,6 +51,7 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   if (!item) return;
   state.marketStock.push({ item, age: 0 });
   noteSale(state, item);
+  if (fromPlayer) noteContractDeliver(state, item);
   spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
   const fever = fromPlayer && feverValueMul(state) > 1;
   state.floaters.push({

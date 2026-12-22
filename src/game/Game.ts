@@ -18,8 +18,39 @@ import { shopStockCount, updateProcessors, updateSell, updateStations } from './
 import { exportLabel, updateExport } from './systems/exporting';
 import { updateFx } from './systems/fx';
 import { comboHud, emptyComboFever, feverActive, feverSpeedMul, startFever, updateComboFever } from './systems/comboFever';
+import {
+  emptyGoldenCrops,
+  forceGoldenNear,
+  goldenCropCount,
+  serializeGoldenFields,
+} from './systems/goldenCrops';
 import { ghostPad, nextGoal, trackGoal } from './systems/goals';
 import { buildFields, updateCrops, updateHarvest } from './systems/harvest';
+import {
+  contractsHud,
+  emptySessionContracts,
+  forceCompleteContract,
+  seedSessionContracts,
+  serializeContracts,
+  updateSessionContracts,
+} from './systems/sessionContracts';
+import {
+  emptyVipEvents,
+  forceVipArrival,
+  rushStreakMul,
+  updateVipEvents,
+  vipHud,
+} from './systems/vipEvents';
+import {
+  boostHud,
+  crateSpeedMul,
+  emptyWeatherAndCrates,
+  forceCrate,
+  forceCrateBoost,
+  forceWeather,
+  updateWeatherAndCrates,
+  weatherHud,
+} from './systems/weatherAndCrates';
 import { spawnBuyer, updateMarket } from './systems/market';
 import { cameraRelativeMove, moveActor } from './systems/movement';
 import {
@@ -76,6 +107,10 @@ export class Game {
       pops: [],
       harvestPops: [],
       combo: emptyComboFever(),
+      golden: emptyGoldenCrops(save.goldenHarvested ?? 0),
+      vipEvents: emptyVipEvents(save.rushStreak ?? 0),
+      weatherFx: emptyWeatherAndCrates(),
+      contracts: emptySessionContracts(),
       cameraFocus: null,
       sparkleCash: 0,
       mill: { ...save.mill },
@@ -124,6 +159,7 @@ export class Game {
     buildFields(this.state);
     createWorldPads(this.state);
     applyPadSave(this.state);
+    seedSessionContracts(this.state);
     this.bindUi();
     this.ui.onReturnCollect = () => this.beginReturnCeremony();
     this.renderer = new GameRenderer(canvas);
@@ -224,10 +260,17 @@ export class Game {
     updateExport(state, dt);
     updateDuties(state, dt);
     updateComboFever(state, dt);
+    updateVipEvents(state, dt);
+    updateWeatherAndCrates(state, dt);
+    updateSessionContracts(state, dt);
     updateFx(state, dt);
     this.updateCameraFocus(dt);
     const goal = trackGoal(state);
     const combo = comboHud(state);
+    const vip = vipHud(state);
+    const weather = weatherHud(state);
+    const boost = boostHud(state);
+    const contracts = contractsHud(state);
     this.ui.updateHud({
       coins: state.coins,
       carriedCash: state.carriedCash,
@@ -250,6 +293,17 @@ export class Game {
       comboLabel: combo.label,
       comboMeter: combo.meter,
       feverActive: combo.fever,
+      rushStreak: state.vipEvents.rushStreak,
+      rushStreakMul: rushStreakMul(state.vipEvents.rushStreak),
+      vipActive: vip.active,
+      vipLabel: vip.label,
+      vipProgress: vip.progress,
+      weatherActive: weather.active,
+      weatherLabel: weather.label,
+      boostActive: boost.active,
+      boostLabel: boost.label,
+      contractsReady: contracts.ready,
+      contracts: contracts.slots,
     });
     if (state.player.carry.length > 0 || state.coins > 0 || state.cashPile > 0 || state.carriedCash > 0) {
       state.save.tutorialDone = true;
@@ -288,7 +342,7 @@ export class Game {
 
   private updatePlayer(dt: number): void {
     const state = this.state;
-    const speed = speedFor(state.save.upgrades.speed) * feverSpeedMul(state);
+    const speed = speedFor(state.save.upgrades.speed) * feverSpeedMul(state) * crateSpeedMul(state);
     const move = cameraRelativeMove(this.input.move.x, this.input.move.y);
     if (move.x !== 0 || move.y !== 0) state.player.facing = Math.atan2(move.y, move.x);
     moveActor(state, state.player, move.x * speed * dt, move.y * speed * dt);
@@ -342,6 +396,10 @@ export class Game {
       player: { x: state.player.x, y: state.player.y },
       carry: [...state.player.carry],
       marketStock: state.marketStock.map((good) => good.item),
+      goldenFields: serializeGoldenFields(state),
+      rushStreak: state.vipEvents.rushStreak,
+      contracts: serializeContracts(state),
+      goldenHarvested: state.golden.harvested,
     };
     writeSave(state.save);
   }
@@ -411,6 +469,15 @@ export class Game {
       harvestLevel: state.save.upgrades.harvest,
       duties: state.duties,
       rush: state.rush,
+      weatherKind: state.weatherFx.weather.kind,
+      crateActive: state.weatherFx.crate.active,
+      crateX: state.weatherFx.crate.x,
+      crateY: state.weatherFx.crate.y,
+      vipActive: state.vipEvents.vip.active,
+      vipX: state.vipEvents.vip.x,
+      vipY: state.vipEvents.vip.y,
+      vipFacing: state.vipEvents.vip.facing,
+      vipMoving: state.vipEvents.vip.phase === 'arrive' || state.vipEvents.vip.phase === 'depart',
       canvasW: window.innerWidth,
       canvasH: window.innerHeight,
     });
@@ -462,6 +529,15 @@ export class Game {
         goal: trackGoal(state),
         lastSave: state.save.lastSave,
         harvestPops: state.harvestPops.length,
+        goldenCrops: goldenCropCount(state),
+        goldenHarvested: state.golden.harvested,
+        rushStreak: state.vipEvents.rushStreak,
+        vip: { ...state.vipEvents.vip },
+        weather: { ...state.weatherFx.weather },
+        crate: { ...state.weatherFx.crate },
+        boost: { ...state.weatherFx.boost },
+        contracts: state.contracts.slots.map((slot) => ({ ...slot })),
+        toast: document.getElementById('game-toast')?.textContent ?? '',
       }),
       giveCoins: (n: number) => {
         state.coins += n;
@@ -557,6 +633,47 @@ export class Game {
       disablePersist: () => {
         state.persistEnabled = false;
       },
+      forceGolden: () => {
+        const stalk = forceGoldenNear(state, state.player.x, state.player.y);
+        if (stalk) {
+          state.player.x = stalk.x;
+          state.player.y = stalk.y;
+        }
+      },
+      forceVip: () => forceVipArrival(state),
+      forceWeather: (kind: 'sun' | 'rain') => forceWeather(state, kind),
+      forceCrate: () => forceCrate(state),
+      collectCrate: () => {
+        if (!state.weatherFx.crate.active) forceCrate(state);
+        state.player.x = state.weatherFx.crate.x;
+        state.player.y = state.weatherFx.crate.y;
+      },
+      forceBoost: (kind: 'speed' | 'capacity') => forceCrateBoost(state, kind),
+      completeRushNow: () => {
+        if (!state.rush.active) {
+          state.rushCd = 0;
+          state.save.tutorialDone = true;
+        }
+        state.rush.active = true;
+        state.rush.delivered = state.rush.needed;
+      },
+      failRushNow: () => {
+        if (!state.rush.active) return;
+        state.rush.remaining = 0;
+      },
+      deliverVip: () => {
+        const vip = state.vipEvents.vip;
+        if (!vip.active) forceVipArrival(state);
+        const live = state.vipEvents.vip;
+        live.phase = 'parked';
+        live.remaining = 45;
+        live.x = state.player.x;
+        live.y = state.player.y;
+        if (!state.player.carry.includes(live.item) && state.player.carry.length < state.player.capacity) {
+          state.player.carry.push(live.item);
+        }
+      },
+      finishContract: (index = 0) => forceCompleteContract(state, index),
       unlockLateGame: () => {
         state.oilPress.unlocked = true;
         state.brewery.unlocked = true;

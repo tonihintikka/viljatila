@@ -17,6 +17,8 @@ import { addCashToPile, cashPileNearlyFull } from './treasury';
 import { burst, spawnFly } from './fx';
 import { spawnBuyer } from './market';
 import { farmLevel } from './progression';
+import { noteContractRush } from './sessionContracts';
+import { noteRushCompleted, noteRushFailed, rushHudLabel } from './vipEvents';
 
 const WAKE_RADIUS = 46;
 const SERVICE_RADIUS = 54;
@@ -146,8 +148,9 @@ function startRush(state: GameState): void {
 }
 
 function completeRush(state: GameState): void {
-  const bonus = state.rush.bonus;
+  const bonus = noteRushCompleted(state, state.rush.bonus);
   const added = addCashToPile(state, bonus);
+  noteContractRush(state);
   spawnFly(
     state,
     'cash',
@@ -172,6 +175,7 @@ function completeRush(state: GameState): void {
 }
 
 function failRush(state: GameState): void {
+  noteRushFailed(state);
   state.floaters.push({
     x: state.rush.x,
     y: state.rush.y - 24,
@@ -254,7 +258,10 @@ function refreshDutyMarkers(state: GameState): void {
 
 export function rushLabel(state: GameState): string {
   if (!state.rush.active) return '';
-  return `Kiiretilaus: ${state.rush.needed} ${ITEMS[state.rush.item].name.toLowerCase()} — 2× €`;
+  return rushHudLabel(
+    state,
+    `Kiiretilaus: ${state.rush.needed} ${ITEMS[state.rush.item].name.toLowerCase()} — 2× €`,
+  );
 }
 
 export function tickWorkerBoost(worker: Worker, dt: number): void {

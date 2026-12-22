@@ -993,6 +993,49 @@ export function makeFreightTruck(): THREE.Group {
   return g;
 }
 
+export function makeVipTruck(): THREE.Group {
+  const g = new THREE.Group();
+  const gold = lambert(0xf0c43a, { emissive: 0xc4922a, emissiveIntensity: 0.28 });
+  const cream = lambert(0xfff1c2, { emissive: 0xf0c43a, emissiveIntensity: 0.12 });
+  const cab = mesh(new THREE.BoxGeometry(1.7, 1.15, 1.2), gold, 0, 1.15, 1.35);
+  const box = mesh(new THREE.BoxGeometry(1.85, 1.35, 2.8), cream, 0, 1.25, -0.55);
+  const stripe = mesh(new THREE.BoxGeometry(1.9, 0.16, 2.82), gold, 0, 1.55, -0.55);
+  const cargo = new THREE.Group();
+  cargo.name = 'cargo';
+  cargo.position.set(0, 1.15, -0.4);
+  for (const [x, z] of [
+    [-0.85, 1.25],
+    [0.85, 1.25],
+    [-0.85, -0.2],
+    [0.85, -0.2],
+    [-0.85, -1.35],
+    [0.85, -1.35],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.34, 0.34, 0.24, 8), MAT.tire, x, 0.34, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(cab, box, stripe, cargo);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = o.material !== MAT.tire;
+  });
+  return g;
+}
+
+export function makeMysteryCrate(): THREE.Group {
+  const g = new THREE.Group();
+  const wood = lambert(0xb07a3c, { emissive: 0xf0c43a, emissiveIntensity: 0.22 });
+  const lid = mesh(new THREE.BoxGeometry(0.92, 0.16, 0.72), lambert(0xd9a441, { emissive: 0xf0c43a, emissiveIntensity: 0.35 }), 0, 0.62, 0);
+  const body = mesh(new THREE.BoxGeometry(0.86, 0.52, 0.66), wood, 0, 0.3, 0);
+  const band = mesh(new THREE.BoxGeometry(0.9, 0.08, 0.7), lambert(0xf0c43a), 0, 0.34, 0);
+  g.add(body, lid, band);
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = true;
+  });
+  return g;
+}
+
 export function makeHauler(): THREE.Group {
   const g = new THREE.Group();
   const body = mesh(new THREE.BoxGeometry(1.45, 0.7, 2.4), lambert(0x3d6ea8), 0, 0.8, 0);

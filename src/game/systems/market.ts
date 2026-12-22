@@ -35,11 +35,12 @@ export function updateMarket(state: GameState, dt: number): void {
     spawnBuyer(state, 'asiakas', false, false, true);
     state.shopCd = state.workers.some((w) => w.kind === 'myyja') ? 0.7 : 1.15;
   }
-  if (!busyVehicle && vanUnlocked(state) && state.vanCd <= 0) {
+  const vipBusy = state.vipEvents.vip.active;
+  if (!busyVehicle && !vipBusy && vanUnlocked(state) && state.vanCd <= 0) {
     spawnBuyer(state, 'pakettiauto');
     state.vanCd = stock > 4 ? 6.2 : 9.5;
   }
-  if (!busyVehicle && truckUnlocked(state) && state.truckCd <= 0) {
+  if (!busyVehicle && !vipBusy && truckUnlocked(state) && state.truckCd <= 0) {
     spawnBuyer(state, 'kuormaauto');
     state.truckCd = stock > 6 ? 8.5 : 13;
   }

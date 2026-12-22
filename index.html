@@ -48,6 +48,10 @@
           <button type="button" id="btn-mute" class="icon-btn" aria-label="Mykistä äänet">Ääni</button>
           <button type="button" id="btn-upgrades" class="text-btn">Päivitykset</button>
           <button type="button" id="btn-licenses" class="text-btn">Liike</button>
+          <button type="button" id="btn-contracts" class="text-btn contracts-btn" aria-expanded="false" aria-label="Sopimukset">
+            Sopimukset
+            <span id="contracts-badge" hidden>1</span>
+          </button>
           <button type="button" id="btn-settings" class="icon-btn" aria-label="Asetukset">⚙</button>
         </div>
       </header>
@@ -57,15 +61,30 @@
         <div class="goal-track"><div id="goal-fill"></div></div>
       </div>
 
-      <div id="combo-hud" hidden>
-        <span id="combo-label">Niittokombo 3</span>
-        <div class="combo-track"><div id="combo-fill"></div></div>
+      <div id="event-stack">
+        <div class="event-row">
+          <div id="weather-pill" hidden>Auringonpaiste</div>
+          <div id="combo-hud" hidden>
+            <span id="combo-label">Niittokombo 3</span>
+            <div class="combo-track"><div id="combo-fill"></div></div>
+          </div>
+        </div>
+        <div id="boost-chip" hidden>Vauhti +35 %</div>
+        <div id="rush-banner" hidden>
+          <strong id="rush-text">Kiiretilaus!</strong>
+          <div class="rush-track"><div id="rush-fill"></div></div>
+        </div>
+        <div id="vip-banner" hidden>
+          <strong id="vip-text">VIP-auto</strong>
+          <div class="rush-track"><div id="vip-fill"></div></div>
+        </div>
       </div>
 
-      <div id="rush-banner" hidden>
-        <strong id="rush-text">Kiiretilaus!</strong>
-        <div class="rush-track"><div id="rush-fill"></div></div>
+      <div id="contracts-panel" class="contracts-panel" hidden>
+        <div id="contracts-list"></div>
       </div>
+
+      <div id="game-toast" hidden></div>
 
       <p id="hint">Kerää sato · Myy torilla · Hae kassa · Vie tilitoimistoon · Avaa uusia peltoja</p>
 

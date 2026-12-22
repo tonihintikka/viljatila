@@ -5,6 +5,7 @@ import type {
   Licenses,
   Processor,
   SaveData,
+  SavedContract,
   ShopState,
   UpgradeId,
   Upgrades,
@@ -185,10 +186,44 @@ export function loadSave(): SaveData {
       carry: sanitizeCarry(parsed.carry),
       marketStock: sanitizeCarry(parsed.marketStock),
       tutorialDone: Boolean(parsed.tutorialDone),
+      goldenFields: sanitizeGoldenFields(parsed.goldenFields),
+      rushStreak: sanitizeCashPile(parsed.rushStreak),
+      contracts: sanitizeContracts(parsed.contracts),
+      goldenHarvested: sanitizeCashPile(parsed.goldenHarvested),
     };
   } catch {
     return defaultSave();
   }
+}
+
+function sanitizeGoldenFields(value: unknown): Record<string, number[]> | undefined {
+  if (!value || typeof value !== 'object') return undefined;
+  const out: Record<string, number[]> = {};
+  for (const [id, flags] of Object.entries(value as Record<string, unknown>)) {
+    if (!Array.isArray(flags)) continue;
+    out[id] = flags.map((flag) => (flag ? 1 : 0));
+  }
+  return out;
+}
+
+function sanitizeContracts(value: unknown): SavedContract[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const rows: SavedContract[] = [];
+  for (const row of value) {
+    if (!row || typeof row !== 'object') continue;
+    const src = row as Partial<SavedContract>;
+    if (typeof src.label !== 'string' || typeof src.kind !== 'string') continue;
+    rows.push({
+      id: typeof src.id === 'string' ? src.id : `c${rows.length + 1}`,
+      kind: src.kind,
+      item: typeof src.item === 'string' && src.item in ITEMS ? (src.item as SavedContract['item']) : undefined,
+      needed: Math.max(1, sanitizeCashPile(src.needed) || 1),
+      progress: sanitizeCashPile(src.progress),
+      reward: Math.max(8, sanitizeCashPile(src.reward) || 24),
+      label: src.label,
+    });
+  }
+  return rows.slice(0, 3);
 }
 
 export function writeSave(data: SaveData): void {
