@@ -15,6 +15,7 @@ export class SceneRig {
   private frameMs: number[] = [];
   private lastQualityCheck = 0;
   private canvas: HTMLCanvasElement;
+  cameraPreset: 'follow' | 'field' | 'stall' = 'follow';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -33,9 +34,9 @@ export class SceneRig {
     this.scene.fog = new THREE.Fog(0xf0c98a, 48, 168);
     this.scene.background = new THREE.Color(0xf0c98a);
 
-    this.hemi = new THREE.HemisphereLight(0xffe2b0, 0x4d7a32, 0.95);
-    this.sun = new THREE.DirectionalLight(0xffd19a, 1.35);
-    this.sun.position.set(18, 28, 12);
+    this.hemi = new THREE.HemisphereLight(0xffe2b0, 0x3f6a30, 0.82);
+    this.sun = new THREE.DirectionalLight(0xffc27a, 1.48);
+    this.sun.position.set(26, 16, 8);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(1024, 1024);
     this.sun.shadow.camera.near = 2;
@@ -76,8 +77,15 @@ export class SceneRig {
   updateCamera(state: RenderState): void {
     const focus = state.cameraFocus;
     const focusing = Boolean(focus && focus.left > 0);
-    const fx = focusing && focus ? focus.x : state.player.x;
-    const fy = focusing && focus ? focus.y : state.player.y;
+    let fx = focusing && focus ? focus.x : state.player.x;
+    let fy = focusing && focus ? focus.y : state.player.y;
+    if (this.cameraPreset === 'field') {
+      fx = 850;
+      fy = 735;
+    } else if (this.cameraPreset === 'stall') {
+      fx = 950;
+      fy = 455;
+    }
     const px = wx(fx);
     const pz = wz(fy);
     const dist = state.canvasW < 520 ? 18.4 : 20.2;
@@ -94,7 +102,7 @@ export class SceneRig {
     }
     this.camera.position.copy(this.follow);
     this.camera.lookAt(this.look);
-    this.sun.position.set(px + 16, 26, pz + 10);
+    this.sun.position.set(px + 24, 15, pz + 7);
     this.sun.target.position.set(px, 0, pz);
     this.sun.target.updateMatrixWorld();
   }

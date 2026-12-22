@@ -4,10 +4,12 @@ const lambert = (color: number, extras: THREE.MeshLambertMaterialParameters = {}
   new THREE.MeshLambertMaterial({ color, flatShading: true, ...extras });
 
 export const MAT = {
-  grass: lambert(0x4ea33c),
-  grassDark: lambert(0x3d8a32),
+  grass: lambert(0x4a7d38),
+  grassDark: lambert(0x3a6a30),
   dirt: lambert(0xc4a46a),
   dirtDark: lambert(0x8a6232),
+  pathEdge: lambert(0x9a7040),
+  contact: new THREE.MeshLambertMaterial({ color: 0x1d2a16, transparent: true, opacity: 0.28, flatShading: true }),
   wood: lambert(0x8a5428),
   woodLight: lambert(0xb07a3c),
   barn: lambert(0xc0392b),
@@ -88,6 +90,8 @@ export function makeLabelSprite(text: string, sub = '', width = 256, height = 96
   sprite.scale.set(3.4, 1.28, 1);
   sprite.userData.canvas = canvas;
   sprite.userData.tex = tex;
+  sprite.userData.fullScaleX = 3.4;
+  sprite.userData.fullScaleY = 1.28;
   return sprite;
 }
 
@@ -107,6 +111,53 @@ export function updateLabelSprite(sprite: THREE.Sprite, text: string, sub = ''):
     ctx.font = '22px Trebuchet MS, sans-serif';
     ctx.fillStyle = '#f0c43a';
     ctx.fillText(sub, canvas.width / 2, 74);
+  }
+  tex.needsUpdate = true;
+  sprite.userData.lod = 'full';
+  sprite.scale.set(sprite.userData.fullScaleX ?? 3.4, sprite.userData.fullScaleY ?? 1.28, 1);
+}
+
+export function updateLodLabel(
+  sprite: THREE.Sprite,
+  icon: string,
+  title: string,
+  sub: string,
+  near: boolean,
+  active: boolean,
+): void {
+  const key = `${near ? 1 : 0}|${active ? 1 : 0}|${icon}|${title}|${sub}`;
+  if (sprite.userData.lodKey === key) return;
+  sprite.userData.lodKey = key;
+  const canvas = sprite.userData.canvas as HTMLCanvasElement;
+  const tex = sprite.userData.tex as THREE.CanvasTexture;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  if (!near) {
+    ctx.fillStyle = active ? 'rgba(61,122,50,0.92)' : 'rgba(28,42,22,0.82)';
+    ctx.beginPath();
+    ctx.arc(canvas.width / 2, canvas.height / 2, 34, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#fff6dc';
+    ctx.font = 'bold 36px Trebuchet MS, sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(icon, canvas.width / 2, canvas.height / 2 + 2);
+    sprite.scale.set(1.15, 1.15, 1);
+  } else {
+    ctx.fillStyle = active ? 'rgba(61,122,50,0.9)' : 'rgba(28,42,22,0.78)';
+    roundRect(ctx, 8, 10, canvas.width - 16, canvas.height - 20, 18);
+    ctx.fill();
+    ctx.fillStyle = '#fff6dc';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'alphabetic';
+    ctx.font = 'bold 28px Trebuchet MS, sans-serif';
+    ctx.fillText(title, canvas.width / 2, sub ? 46 : 58);
+    if (sub) {
+      ctx.font = '22px Trebuchet MS, sans-serif';
+      ctx.fillStyle = '#f0c43a';
+      ctx.fillText(sub, canvas.width / 2, 74);
+    }
+    sprite.scale.set(sprite.userData.fullScaleX ?? 2.4, sprite.userData.fullScaleY ?? 0.9, 1);
   }
   tex.needsUpdate = true;
 }
@@ -747,19 +798,22 @@ export function makeMarketStall(): THREE.Group {
   ];
   for (const [x, z] of posts) g.add(mesh(postGeo, MAT.wood, x, 1.18, z));
 
-  for (let i = 0; i < 8; i++) {
+  for (let i = 0; i < 10; i++) {
     const stripe = mesh(
-      new THREE.BoxGeometry(0.48, 0.08, 2.55),
+      new THREE.BoxGeometry(0.42, 0.1, 2.85),
       i % 2 === 0 ? CANVAS_RED : CANVAS_CREAM,
-      -1.68 + i * 0.48,
-      2.42,
-      0.05,
+      -1.89 + i * 0.42,
+      2.52,
+      0.08,
     );
-    stripe.rotation.x = -0.18;
+    stripe.rotation.x = -0.22;
     g.add(stripe);
   }
-  const valance = mesh(new THREE.BoxGeometry(3.7, 0.22, 0.08), CANVAS_RED, 0, 2.18, 1.28);
+  const valance = mesh(new THREE.BoxGeometry(4.15, 0.28, 0.1), CANVAS_RED, 0, 2.22, 1.42);
   g.add(valance);
+  for (let i = 0; i < 8; i++) {
+    g.add(mesh(new THREE.BoxGeometry(0.42, 0.18, 0.08), i % 2 === 0 ? CANVAS_CREAM : CANVAS_RED, -1.47 + i * 0.42, 2.08, 1.44));
+  }
 
   const counter = mesh(new THREE.BoxGeometry(3.3, 0.16, 0.85), MAT.woodLight, 0, 0.92, 0.55);
   const counterFront = mesh(new THREE.BoxGeometry(3.3, 0.78, 0.12), MAT.wood, 0, 0.48, 0.96);
@@ -802,11 +856,12 @@ export function makeMarketStall(): THREE.Group {
     g.add(mesh(new THREE.BoxGeometry(w, 0.12, d), MAT.rock, x, y, z));
   }
 
-  const dropCrate = makeCrate(0, 0.22, 1.72);
+  const dropCrate = makeCrate(0, 0.22, 1.82);
+  dropCrate.scale.set(1.35, 1.15, 1.25);
   g.add(dropCrate);
   const drop = new THREE.Group();
   drop.name = 'marketDrop';
-  drop.position.set(0, 0.42, 1.72);
+  drop.position.set(0, 0.48, 1.82);
   g.add(drop);
 
   const label = makeLabelSprite('MYYNTI', 'Viljatori');

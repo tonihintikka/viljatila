@@ -59,10 +59,11 @@ import {
   makeTree,
   makeWorkshop,
   setBuildingLevelVisual,
-  updateLabelSprite,
+  updateLodLabel,
 } from '../models';
-import { cropGeometryFor, sproutGeometry } from './cropMeshes';
+import { cropGeometryFor, growingGeometryFor, stubbleGeometry } from './cropMeshes';
 import { disposeRig, makeStationLabel, setGhost } from './gfx';
+import type { SceneRig } from './scene';
 import type { ItemId } from '../types';
 import type { RenderState } from './types';
 
@@ -80,6 +81,8 @@ export class WorldView {
   readonly marketStallRig: THREE.Group;
   readonly scenicMill: THREE.Group;
   readonly cropMeshes = new Map<string, THREE.InstancedMesh>();
+  readonly growingMeshes = new Map<string, THREE.InstancedMesh>();
+  readonly stubbleMeshes = new Map<string, THREE.InstancedMesh>();
   readonly sproutMeshes = new Map<string, THREE.InstancedMesh>();
   readonly fieldPlots = new Map<string, THREE.Mesh>();
   readonly landPlots = new Map<string, THREE.Mesh>();
@@ -104,6 +107,11 @@ export class WorldView {
   private brewOutLabel: THREE.Sprite;
   private shopInLabel: THREE.Sprite;
   private exportInLabel: THREE.Sprite;
+  private officeLabel!: THREE.Sprite;
+  private workshopLabel!: THREE.Sprite;
+  private licenseLabel!: THREE.Sprite;
+  private cashLabel!: THREE.Sprite;
+  private marketLabel!: THREE.Sprite;
   private millInCrate: THREE.Group;
   private millOutCrate: THREE.Group;
   private bakeryInCrate: THREE.Group;
@@ -117,6 +125,17 @@ export class WorldView {
   private knownUnlocks = new Set<string>();
   private popScale = new Map<string, number>();
   private soilMats = new Map<string, THREE.MeshLambertMaterial>();
+  private ripeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private growingMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private stubbleMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private lodLabels: {
+    sprite: THREE.Sprite;
+    icon: string;
+    title: string;
+    sub: string;
+    x: number;
+    y: number;
+  }[] = [];
 
   constructor(scene: THREE.Scene) {
     this.buildTerrain(scene);
@@ -281,24 +300,57 @@ export class WorldView {
     this.exportInLabel.visible = state.exportUnlocked;
     this.exportCrate.visible = state.exportUnlocked;
     this.updateDropStacks(state);
+    this.lodLabels = [];
     if (state.millUnlocked) {
-      updateLabelSprite(this.millInLabel, 'Jätä vilja', `${state.millInput}`);
-      updateLabelSprite(this.millOutLabel, 'Ota jauhot', `${state.millOutput}`);
+      this.queueLabel(this.millInLabel, 'M', 'Jätä vilja', `${state.millInput}`, MILL_IN);
+      this.queueLabel(this.millOutLabel, 'J', 'Ota jauhot', `${state.millOutput}`, MILL_OUT);
     }
     if (state.bakeryUnlocked) {
-      updateLabelSprite(this.bakeryInLabel, 'Jätä jauhot', `${state.bakeryInput}`);
-      updateLabelSprite(this.bakeryOutLabel, 'Ota leivät', `${state.bakeryOutput}`);
+      this.queueLabel(this.bakeryInLabel, 'J', 'Jätä jauhot', `${state.bakeryInput}`, BAKERY_IN);
+      this.queueLabel(this.bakeryOutLabel, 'L', 'Ota leivät', `${state.bakeryOutput}`, BAKERY_OUT);
     }
     if (state.oilUnlocked) {
-      updateLabelSprite(this.oilInLabel, 'Jätä siemenet', `${state.oilInput}`);
-      updateLabelSprite(this.oilOutLabel, 'Ota öljyt', `${state.oilOutput}`);
+      this.queueLabel(this.oilInLabel, 'R', 'Jätä siemenet', `${state.oilInput}`, OIL_IN);
+      this.queueLabel(this.oilOutLabel, 'Ö', 'Ota öljyt', `${state.oilOutput}`, OIL_OUT);
     }
     if (state.brewUnlocked) {
-      updateLabelSprite(this.brewInLabel, 'Jätä vilja', `${state.brewInput}`);
-      updateLabelSprite(this.brewOutLabel, 'Ota juomat', `${state.brewOutput}`);
+      this.queueLabel(this.brewInLabel, 'O', 'Jätä vilja', `${state.brewInput}`, BREW_IN);
+      this.queueLabel(this.brewOutLabel, 'T', 'Ota juomat', `${state.brewOutput}`, BREW_OUT);
     }
-    if (state.shopUnlocked) updateLabelSprite(this.shopInLabel, 'Tuo kauppaan', `${state.shopStock}`);
-    if (state.exportUnlocked) updateLabelSprite(this.exportInLabel, 'Vientilaituri', state.exportLabel || 'Sopimus');
+    if (state.shopUnlocked) this.queueLabel(this.shopInLabel, 'K', 'Tuo kauppaan', `${state.shopStock}`, SHOP_IN);
+    if (state.exportUnlocked) this.queueLabel(this.exportInLabel, 'V', 'Vientilaituri', state.exportLabel || 'Sopimus', EXPORT_IN);
+    this.queueLabel(this.officeLabel, '€', 'Talleta rahat', 'Tilitoimisto', OFFICE_DROP);
+    this.queueLabel(this.workshopLabel, 'P', 'Työkalupaja', 'Päivitykset', {
+      x: WORKSHOP_PAD.x - 40,
+      y: WORKSHOP_PAD.y - 24,
+      w: 80,
+      h: 48,
+    });
+    this.queueLabel(this.licenseLabel, 'L', 'Liiketoiminta', 'Lisenssit', {
+      x: LICENSE_PAD.x - 40,
+      y: LICENSE_PAD.y - 24,
+      w: 80,
+      h: 48,
+    });
+    if (this.cashLabel) {
+      this.queueLabel(this.cashLabel, '€', 'Hae rahat', `${Math.floor(state.cashPile)} €`, CASH_PAD);
+    }
+    if (this.marketLabel) {
+      this.queueLabel(this.marketLabel, 'M', 'Myynti', `${state.marketStock} tavaraa`, {
+        x: MARKET_STALL.x - 40,
+        y: MARKET_STALL.y - 24,
+        w: 80,
+        h: 48,
+      });
+    }
+    this.queueBuildingLabel(this.millRig, 'Y', 'Mylly', state.millUnlocked ? 'Vilja' : 'Lukittu', MILL.x + MILL.w / 2, MILL.y + MILL.h / 2);
+    this.queueBuildingLabel(this.bakeryRig, 'L', 'Leipomo', state.bakeryUnlocked ? 'Leipä' : 'Lukittu', BAKERY.x + BAKERY.w / 2, BAKERY.y + BAKERY.h / 2);
+    this.queueBuildingLabel(this.workshopRig, 'P', 'Työkalupaja', 'Varusteet', WORKSHOP.x + WORKSHOP.w / 2, WORKSHOP.y + WORKSHOP.h / 2);
+    this.queueBuildingLabel(this.officeRig, 'T', 'Tilitoimisto', 'Kassakaappi', OFFICE.x + OFFICE.w / 2, OFFICE.y + OFFICE.h / 2);
+    if (state.oilUnlocked) this.queueBuildingLabel(this.oilRig, 'Ö', 'Öljynpuristamo', 'Kylmäpuristus', OILPRESS.x + OILPRESS.w / 2, OILPRESS.y + OILPRESS.h / 2);
+    if (state.brewUnlocked) this.queueBuildingLabel(this.brewRig, 'P', 'Panimo', 'Tilajuoma', BREWERY.x + BREWERY.w / 2, BREWERY.y + BREWERY.h / 2);
+    if (state.shopUnlocked) this.queueBuildingLabel(this.shopRig, 'K', 'Tilakauppa', 'Kahvila', SHOP.x + SHOP.w / 2, SHOP.y + SHOP.h / 2);
+    if (state.exportUnlocked) this.queueBuildingLabel(this.exportRig, 'V', 'Vienti', 'Rahti', EXPORT.x + EXPORT.w / 2, EXPORT.y + EXPORT.h / 2);
 
     const unlockIds = [
       ...state.fields.filter((f) => f.unlocked).map((f) => f.id),
@@ -399,7 +451,12 @@ export class WorldView {
       [700, 1500, 760, 54],
       [2100, 760, 54, 320],
     ];
+    const edgeMat = MAT.pathEdge;
     for (const [x, y, w, h] of paths) {
+      const edge = new THREE.Mesh(new THREE.BoxGeometry((w + 10) * WORLD_SCALE, 0.03, (h + 10) * WORLD_SCALE), edgeMat);
+      edge.position.set(wx(x + w / 2), 0.012, wz(y + h / 2));
+      edge.receiveShadow = true;
+      scene.add(edge);
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w * WORLD_SCALE, 0.04, h * WORLD_SCALE), pathMat);
       mesh.position.set(wx(x + w / 2), 0.02, wz(y + h / 2));
       mesh.receiveShadow = true;
@@ -453,27 +510,39 @@ export class WorldView {
     this.marketStallRig.position.set(wx(MARKET_STALL.x), 0, wz(MARKET_STALL.y));
     this.officeRig.position.set(wx(OFFICE.x + OFFICE.w / 2), 0, wz(OFFICE.y + OFFICE.h / 2));
     this.workshopRig.position.set(wx(WORKSHOP.x + WORKSHOP.w / 2), 0, wz(WORKSHOP.y + WORKSHOP.h / 2));
+    this.addContactShadow(scene, BARN.x + BARN.w / 2, BARN.y + BARN.h / 2, 7.2, 5.4);
+    this.addContactShadow(scene, MILL.x + MILL.w / 2, MILL.y + MILL.h / 2, 5.6, 5.2);
+    this.addContactShadow(scene, BAKERY.x + BAKERY.w / 2, BAKERY.y + BAKERY.h / 2, 6.2, 5.2);
+    this.addContactShadow(scene, OFFICE.x + OFFICE.w / 2, OFFICE.y + OFFICE.h / 2, 6.0, 4.8);
+    this.addContactShadow(scene, WORKSHOP.x + WORKSHOP.w / 2, WORKSHOP.y + WORKSHOP.h / 2, 5.4, 4.4);
+    this.addContactShadow(scene, MARKET_STALL.x, MARKET_STALL.y, 5.2, 4.2);
+    this.addContactShadow(scene, OILPRESS.x + OILPRESS.w / 2, OILPRESS.y + OILPRESS.h / 2, 6.0, 5.0);
+    this.addContactShadow(scene, BREWERY.x + BREWERY.w / 2, BREWERY.y + BREWERY.h / 2, 6.2, 5.2);
+    this.addContactShadow(scene, SHOP.x + SHOP.w / 2, SHOP.y + SHOP.h / 2, 6.6, 5.4);
+    this.addContactShadow(scene, EXPORT.x + EXPORT.w / 2, EXPORT.y + EXPORT.h / 2, 7.4, 5.4);
 
     const officeDrop = makeStationPad(0x2fbf5a);
     officeDrop.scale.set(OFFICE_DROP.w / 90, 1, OFFICE_DROP.h / 54);
     officeDrop.position.set(wx(OFFICE_DROP.x + OFFICE_DROP.w / 2), 0.05, wz(OFFICE_DROP.y + OFFICE_DROP.h / 2));
-    const officeLabel = makeStationLabel('Talleta rahat');
-    officeLabel.position.set(wx(OFFICE_DROP.x + OFFICE_DROP.w / 2), 1.3, wz(OFFICE_DROP.y + OFFICE_DROP.h / 2));
-    scene.add(officeDrop, officeLabel);
+    this.officeLabel = makeStationLabel('Talleta rahat');
+    this.officeLabel.position.set(wx(OFFICE_DROP.x + OFFICE_DROP.w / 2), 1.3, wz(OFFICE_DROP.y + OFFICE_DROP.h / 2));
+    scene.add(officeDrop, this.officeLabel);
 
     const workshopPad = makeStationPad(0xd9a441);
     workshopPad.scale.set(1.35, 1, 1.2);
     workshopPad.position.set(wx(WORKSHOP_PAD.x), 0.05, wz(WORKSHOP_PAD.y));
-    const workshopLabel = makeStationLabel('Työkalupaja');
-    workshopLabel.position.set(wx(WORKSHOP_PAD.x), 1.35, wz(WORKSHOP_PAD.y));
-    scene.add(workshopPad, workshopLabel);
+    this.workshopLabel = makeStationLabel('Työkalupaja');
+    this.workshopLabel.position.set(wx(WORKSHOP_PAD.x), 1.35, wz(WORKSHOP_PAD.y));
+    scene.add(workshopPad, this.workshopLabel);
 
     const licensePad = makeStationPad(0x6b4a32);
     licensePad.scale.set(1.4, 1, 1.2);
     licensePad.position.set(wx(LICENSE_PAD.x), 0.05, wz(LICENSE_PAD.y));
-    const licenseLabel = makeStationLabel('Liiketoiminta');
-    licenseLabel.position.set(wx(LICENSE_PAD.x), 1.35, wz(LICENSE_PAD.y));
-    scene.add(licensePad, licenseLabel);
+    this.licenseLabel = makeStationLabel('Liiketoiminta');
+    this.licenseLabel.position.set(wx(LICENSE_PAD.x), 1.35, wz(LICENSE_PAD.y));
+    scene.add(licensePad, this.licenseLabel);
+    this.cashLabel = this.cashPadRig.getObjectByName('label') as THREE.Sprite;
+    this.marketLabel = this.marketStallRig.children.find((child) => child instanceof THREE.Sprite) as THREE.Sprite;
 
     this.placeStation(this.millInPad, this.millInLabel, MILL_IN);
     this.placeStation(this.millOutPad, this.millOutLabel, MILL_OUT);
@@ -501,7 +570,7 @@ export class WorldView {
     sell.position.set(wx(SELL_ZONE.x + SELL_ZONE.w / 2), 0.05, wz(SELL_ZONE.y + SELL_ZONE.h / 2));
     scene.add(sell);
 
-    const sproutGeo = sproutGeometry();
+    const stubbleGeo = stubbleGeometry();
     for (const def of FIELD_DEFS) {
       const soil = new THREE.MeshLambertMaterial({ color: CROPS[def.crop].soil, flatShading: true });
       this.soilMats.set(def.id, soil);
@@ -516,9 +585,7 @@ export class WorldView {
       this.addFieldFence(scene, def.x, def.y, def.w, def.h);
       if (def.crop === 'mansikka') this.addBerryRows(scene, def.x, def.y, def.w, def.h);
 
-      const geo = cropGeometryFor(def.crop);
-      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      const crops = new THREE.InstancedMesh(geo, mat, 180);
+      const crops = new THREE.InstancedMesh(cropGeometryFor(def.crop), this.ripeMat, 180);
       crops.castShadow = true;
       crops.receiveShadow = true;
       crops.frustumCulled = false;
@@ -527,14 +594,79 @@ export class WorldView {
       scene.add(crops);
       this.cropMeshes.set(def.id, crops);
 
-      const sproutMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-      const sprouts = new THREE.InstancedMesh(sproutGeo, sproutMat, 180);
-      sprouts.frustumCulled = false;
-      sprouts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      sprouts.count = 0;
-      scene.add(sprouts);
-      this.sproutMeshes.set(def.id, sprouts);
+      const growing = new THREE.InstancedMesh(growingGeometryFor(def.crop), this.growingMat, 180);
+      growing.castShadow = true;
+      growing.frustumCulled = false;
+      growing.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      growing.count = 0;
+      scene.add(growing);
+      this.growingMeshes.set(def.id, growing);
+
+      const stubble = new THREE.InstancedMesh(stubbleGeo, this.stubbleMat, 180);
+      stubble.frustumCulled = false;
+      stubble.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      stubble.count = 0;
+      scene.add(stubble);
+      this.stubbleMeshes.set(def.id, stubble);
+      this.sproutMeshes.set(def.id, growing);
     }
+  }
+
+  updateLodLabels(state: RenderState, sceneRig: SceneRig): void {
+    const goal = state.goalProgress;
+    type Placed = { sprite: THREE.Sprite; sx: number; sy: number; active: boolean; near: boolean };
+    const placed: Placed[] = [];
+    const ranked = this.lodLabels
+      .map((label) => {
+        const dist = Math.hypot(label.x - state.player.x, label.y - state.player.y);
+        const near = dist < 118;
+        const active = Boolean(goal && Math.hypot(goal.x - label.x, goal.y - label.y) < 70);
+        return { ...label, dist, near, active };
+      })
+      .sort((a, b) => Number(b.active) - Number(a.active) || a.dist - b.dist);
+
+    for (const label of ranked) {
+      const screen = sceneRig.worldToScreen(label.x, label.y);
+      const overlap = placed.find((other) => Math.hypot(other.sx - screen.x, other.sy - screen.y) < (label.near ? 78 : 42));
+      if (overlap && !label.active) {
+        label.sprite.visible = false;
+        continue;
+      }
+      label.sprite.visible = true;
+      updateLodLabel(label.sprite, label.icon, label.title, label.sub, label.near || label.active, label.active);
+      placed.push({ sprite: label.sprite, sx: screen.x, sy: screen.y, active: label.active, near: label.near });
+    }
+  }
+
+  private queueBuildingLabel(rig: THREE.Group, icon: string, title: string, sub: string, x: number, y: number): void {
+    const sprite = rig.children.find((child) => child instanceof THREE.Sprite) as THREE.Sprite | undefined;
+    if (!sprite) return;
+    this.lodLabels.push({ sprite, icon, title, sub, x, y });
+  }
+
+  private queueLabel(
+    sprite: THREE.Sprite,
+    icon: string,
+    title: string,
+    sub: string,
+    r: { x: number; y: number; w: number; h: number },
+  ): void {
+    this.lodLabels.push({
+      sprite,
+      icon,
+      title,
+      sub,
+      x: r.x + r.w / 2,
+      y: r.y + r.h / 2,
+    });
+  }
+
+  private addContactShadow(scene: THREE.Scene, x: number, y: number, w: number, d: number): void {
+    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 16), MAT.contact);
+    shadow.rotation.x = -Math.PI / 2;
+    shadow.scale.set(w * 0.5, d * 0.5, 1);
+    shadow.position.set(wx(x), 0.025, wz(y));
+    scene.add(shadow);
   }
 
   private addBerryRows(scene: THREE.Scene, x: number, y: number, w: number, h: number): void {

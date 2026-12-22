@@ -360,6 +360,7 @@ export interface HudSnapshot {
   rushLabel: string;
   rushProgress: number;
   rushActive: boolean;
+  rushRemaining: number;
   goalLabel: string;
   goalPercent: number;
   goalNearReady: boolean;
@@ -373,6 +374,7 @@ export interface HudSnapshot {
   vipActive: boolean;
   vipLabel: string;
   vipProgress: number;
+  vipRemaining: number;
   weatherActive: boolean;
   weatherLabel: string;
   boostActive: boolean;

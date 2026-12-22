@@ -213,6 +213,7 @@ export class Game {
 
   private bindUi(): void {
     const state = this.state;
+    this.ui.onBlockingChange = (blocked) => this.input.setEnabled(!blocked);
     document.getElementById('btn-mute')!.addEventListener('click', () => {
       state.save.muted = !state.save.muted;
       state.audio.setMuted(state.save.muted);
@@ -225,6 +226,7 @@ export class Game {
     this.ui.bindPrestige(() => this.confirmPrestige());
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       document.getElementById('reset-confirm')!.hidden = true;
+      this.ui.close('modal-farm');
       this.ui.open('modal-settings');
     });
     document.getElementById('btn-reset')!.addEventListener('click', () => {
@@ -247,17 +249,28 @@ export class Game {
 
   private openWorkshop(): void {
     const state = this.state;
+    this.ui.close('modal-farm');
     this.ui.renderUpgrades(state.save.upgrades, spendableCash(state), (id) => buyUpgrade(state, id));
     this.ui.open('modal-upgrades');
   }
 
   private openLicenses(): void {
     const state = this.state;
-    this.ui.renderLicenses(state.licenses, spendableCash(state), (id) => buyLicense(state, id), () => this.openPrestige());
+    this.ui.close('modal-farm');
+    this.ui.renderLicenses(
+      state.licenses,
+      spendableCash(state),
+      (id) => {
+        buyLicense(state, id);
+        this.ui.renderLicenses(state.licenses, spendableCash(state), (next) => buyLicense(state, next), () => this.openPrestige());
+      },
+      () => this.openPrestige(),
+    );
     this.ui.open('modal-licenses');
   }
 
   private openBook(): void {
+    this.ui.close('modal-farm');
     this.ui.renderBook(this.state);
     this.ui.open('modal-book');
     this.persist();
@@ -265,6 +278,7 @@ export class Game {
 
   private openPrestige(): void {
     this.ui.close('modal-licenses');
+    this.ui.close('modal-farm');
     this.ui.renderPrestige(this.state);
     this.ui.open('modal-prestige');
   }
@@ -280,7 +294,7 @@ export class Game {
   private update(dt: number): void {
     const state = this.state;
     this.time += dt;
-    this.input.enabled = !this.ui.modalOpen;
+    this.input.setEnabled(!this.ui.blocking);
     this.input.updateFromKeys();
     this.updatePlayer(dt);
     this.updateWorkshopPad();
@@ -332,6 +346,7 @@ export class Game {
           ? Math.min(1, state.rush.delivered / state.rush.needed)
           : 0,
       rushActive: state.rush.active,
+      rushRemaining: state.rush.active ? state.rush.remaining : 0,
       goalLabel: goal.label,
       goalPercent: goal.percent,
       goalNearReady: goal.nearReady,
@@ -345,6 +360,7 @@ export class Game {
       vipActive: vip.active,
       vipLabel: vip.label,
       vipProgress: vip.progress,
+      vipRemaining: state.vipEvents.vip.active ? state.vipEvents.vip.remaining : 0,
       weatherActive: weather.active,
       weatherLabel: weather.label,
       boostActive: boost.active,
@@ -375,7 +391,7 @@ export class Game {
       state.workshopArmed = false;
       return;
     }
-    if (state.workshopArmed || this.ui.modalOpen) return;
+    if (state.workshopArmed || this.ui.blocking) return;
     state.workshopArmed = true;
     this.openWorkshop();
   }
@@ -387,7 +403,7 @@ export class Game {
       state.licenseArmed = false;
       return;
     }
-    if (state.licenseArmed || this.ui.modalOpen) return;
+    if (state.licenseArmed || this.ui.blocking) return;
     state.licenseArmed = true;
     this.openLicenses();
   }
@@ -800,6 +816,13 @@ export class Game {
         state.persistEnabled = false;
         writeSave(buildPrestigeSave(state));
         location.reload();
+      },
+      setHudVisible: (visible: boolean) => {
+        document.getElementById('app')?.classList.toggle('hud-hidden', !visible);
+        document.body.classList.toggle('hud-hidden', !visible);
+      },
+      setCameraPreset: (preset: 'follow' | 'field' | 'stall') => {
+        this.renderer.setCameraPreset(preset);
       },
       unlockLateGame: () => {
         state.oilPress.unlocked = true;

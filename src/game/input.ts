@@ -24,7 +24,24 @@ export class InputController {
     this.bind();
   }
 
+  setEnabled(on: boolean): void {
+    this.enabled = on;
+    if (!on) this.cancel();
+  }
+
+  cancel(): void {
+    this.pointerId = null;
+    this.active = false;
+    this.move = { x: 0, y: 0 };
+    this.knob = { x: 0, y: 0 };
+    this.joystick.hidden = true;
+  }
+
   updateFromKeys(): void {
+    if (!this.enabled) {
+      this.move = { x: 0, y: 0 };
+      return;
+    }
     if (this.pointerId !== null) return;
     let x = 0;
     let y = 0;
@@ -62,6 +79,7 @@ export class InputController {
     window.addEventListener('pointercancel', (e) => this.onUp(e));
 
     window.addEventListener('keydown', (e) => {
+      if (!this.enabled) return;
       const k = e.key.toLowerCase();
       if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', 'w', 'a', 's', 'd', ' '].includes(k)) {
         e.preventDefault();
@@ -87,7 +105,7 @@ export class InputController {
   }
 
   private onMove(e: PointerEvent): void {
-    if (this.pointerId !== e.pointerId) return;
+    if (!this.enabled || this.pointerId !== e.pointerId) return;
     const dx = e.clientX - this.origin.x;
     const dy = e.clientY - this.origin.y;
     const len = Math.hypot(dx, dy);
@@ -114,9 +132,13 @@ export class InputController {
   }
 }
 
-function isUiTarget(target: EventTarget | null): boolean {
+export function isUiTarget(target: EventTarget | null): boolean {
   return (
     target instanceof HTMLElement &&
-    Boolean(target.closest('button, .modal, .modal-card, .hud-actions, .contracts-panel, a, input'))
+    Boolean(
+      target.closest(
+        'button, .modal, .modal-card, .sheet-body, .sheet-head, #thumb-bar, #hud, #btn-farm-menu, a, input',
+      ),
+    )
   );
 }

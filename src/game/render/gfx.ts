@@ -34,6 +34,8 @@ export function disposeRig(root: THREE.Object3D): void {
 export function makeStationLabel(text: string): THREE.Sprite {
   const sprite = makeLabelSprite(text);
   sprite.scale.set(2.4, 0.9, 1);
+  sprite.userData.fullScaleX = 2.4;
+  sprite.userData.fullScaleY = 0.9;
   return sprite;
 }
 

@@ -21,18 +21,22 @@ export class CropView {
   updateCrops(state: RenderState, world: WorldView, cropStride: number): void {
     for (const field of state.fields) {
       const mesh = world.cropMeshes.get(field.id);
-      const sprouts = world.sproutMeshes.get(field.id);
-      if (!mesh || !sprouts) continue;
+      const growing = world.growingMeshes.get(field.id);
+      const stubble = world.stubbleMeshes.get(field.id);
+      if (!mesh || !growing || !stubble) continue;
       const pop = world.advancePop(field.id, state.dt);
       mesh.visible = field.unlocked;
-      sprouts.visible = field.unlocked;
+      growing.visible = field.unlocked;
+      stubble.visible = field.unlocked;
       if (!field.unlocked) {
         mesh.count = 0;
-        sprouts.count = 0;
+        growing.count = 0;
+        stubble.count = 0;
         continue;
       }
       let ripeCount = 0;
-      let sproutCount = 0;
+      let growingCount = 0;
+      let stubbleCount = 0;
       for (let i = 0; i < field.stalks.length; i += cropStride) {
         const stalk = field.stalks[i];
         const g = Math.max(0.08, stalk.growth);
@@ -41,38 +45,53 @@ export class CropView {
         dummy.position.set(wx(stalk.x), 0.04, wz(stalk.y));
         dummy.rotation.set(sway * 0.4, field.crop === 'auringonkukka' ? 0.2 : 0, sway);
         dummy.updateMatrix();
-        if (stalk.growth < 0.32) {
-          dummy.scale.set((0.7 + g) * pop, (0.45 + g * 1.1) * pop, (0.7 + g) * pop);
+        if (stalk.growth <= 0.04) {
+          dummy.scale.set(pop, pop, pop);
           dummy.updateMatrix();
-          sprouts.setMatrixAt(sproutCount, dummy.matrix);
-          tint.set(CROPS[field.crop].stem);
-          sprouts.setColorAt(sproutCount, tint);
-          sproutCount++;
+          stubble.setMatrixAt(stubbleCount, dummy.matrix);
+          tint.set('#c4a05a');
+          stubble.setColorAt(stubbleCount, tint);
+          stubbleCount++;
+        } else if (stalk.growth < 0.72) {
+          const tall = field.crop === 'mansikka' ? 0.9 : 1;
+          dummy.scale.set((0.78 + g * 0.22) * pop, (0.42 + g * 0.5) * tall * pop, (0.78 + g * 0.22) * pop);
+          dummy.updateMatrix();
+          growing.setMatrixAt(growingCount, dummy.matrix);
+          tint.set(stalk.growth > 0.5 ? CROPS[field.crop].stem : '#6aa33a');
+          growing.setColorAt(growingCount, tint);
+          growingCount++;
         } else {
-          const tall = field.crop === 'mansikka' ? 0.85 : 1;
-          const golden = Boolean(stalk.golden && stalk.growth >= 1);
+          const ripe = stalk.growth >= 1;
+          const tall = field.crop === 'mansikka' ? 0.92 : 1;
+          const golden = Boolean(stalk.golden && ripe);
           const goldScale = golden ? 1.18 + Math.sin(state.time * 6 + stalk.x * 0.1) * 0.04 : 1;
-          dummy.scale.set(
-            (0.72 + g * 0.42) * pop * goldScale,
-            (0.38 + g * 0.95) * tall * pop * goldScale,
-            (0.72 + g * 0.42) * pop * goldScale,
-          );
+          const h = ripe ? 1.22 : 0.92 + (stalk.growth - 0.72) * 0.7;
+          dummy.scale.set((ripe ? 1.08 : 0.96) * pop * goldScale, h * tall * pop * goldScale, (ripe ? 1.08 : 0.96) * pop * goldScale);
           dummy.updateMatrix();
           mesh.setMatrixAt(ripeCount, dummy.matrix);
           if (golden) tint.set('#ffd24a');
-          else if (stalk.growth >= 1) tint.set('#ffffff');
-          else tint.set(stalk.growth > 0.62 ? '#e8f0b0' : '#b7c45a');
+          else if (ripe) tint.set('#ffffff');
+          else tint.set('#f0e2a0');
           mesh.setColorAt(ripeCount, tint);
           ripeCount++;
         }
-        if (ripeCount >= mesh.instanceMatrix.count || sproutCount >= sprouts.instanceMatrix.count) break;
+        if (
+          ripeCount >= mesh.instanceMatrix.count ||
+          growingCount >= growing.instanceMatrix.count ||
+          stubbleCount >= stubble.instanceMatrix.count
+        ) {
+          break;
+        }
       }
       mesh.count = ripeCount;
-      sprouts.count = sproutCount;
+      growing.count = growingCount;
+      stubble.count = stubbleCount;
       mesh.instanceMatrix.needsUpdate = true;
-      sprouts.instanceMatrix.needsUpdate = true;
+      growing.instanceMatrix.needsUpdate = true;
+      stubble.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
-      if (sprouts.instanceColor) sprouts.instanceColor.needsUpdate = true;
+      if (growing.instanceColor) growing.instanceColor.needsUpdate = true;
+      if (stubble.instanceColor) stubble.instanceColor.needsUpdate = true;
     }
   }
 
