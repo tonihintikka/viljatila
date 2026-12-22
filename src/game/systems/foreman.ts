@@ -67,16 +67,24 @@ export function syncForemanFromPads(state: GameState): void {
   }
 }
 
+function foremanTier(level: number): number {
+  return Math.max(1, Math.min(3, Math.floor(level) || 1));
+}
+
 export function foremanSpeed(level: number): number {
-  return 96 + Math.max(0, level - 1) * 18;
+  return [165, 192, 220][foremanTier(level) - 1];
 }
 
 export function foremanRadius(level: number): number {
-  return 50 + Math.max(0, level - 1) * 16;
+  return [85, 110, 135][foremanTier(level) - 1];
 }
 
 export function foremanCooldown(level: number): number {
-  return Math.max(1.6, 4.2 - Math.max(0, level - 1) * 0.9);
+  return [0.9, 0.55, 0.25][foremanTier(level) - 1];
+}
+
+function foremanServiceSeconds(level: number): number {
+  return [0.55, 0.45, 0.35][foremanTier(level) - 1];
 }
 
 export function updateForeman(state: GameState, dt: number): void {
@@ -110,21 +118,26 @@ export function updateForeman(state: GameState, dt: number): void {
   }
   if (dist(foreman.x, foreman.y, target.x, target.y) > radius) return;
   if (target.kind === 'wake') {
-    const worker = state.workers.find((w) => w.id === target.id);
-    if (!worker?.tired) return;
-    worker.tired = false;
-    worker.boost = 3.2;
-    worker.wait = 0.2;
-    burst(state, worker.x, worker.y - 10, '#ffe08a', 10);
-    state.floaters.push({ x: worker.x, y: worker.y - 34, text: 'Työnjohtaja herätti!', life: 1.1, color: '#fff6dc' });
+    let woke = 0;
+    for (const worker of state.workers) {
+      if (!worker.tired) continue;
+      if (dist(foreman.x, foreman.y, worker.x, worker.y) > radius) continue;
+      worker.tired = false;
+      worker.boost = 3.2;
+      worker.wait = 0.2;
+      burst(state, worker.x, worker.y - 10, '#ffe08a', 10);
+      state.floaters.push({ x: worker.x, y: worker.y - 34, text: 'Työnjohtaja herätti!', life: 1.1, color: '#fff6dc' });
+      woke += 1;
+    }
+    if (woke === 0) return;
     state.audio.coin();
-    foreman.wakes += 1;
+    foreman.wakes += woke;
     foreman.cooldown = foremanCooldown(foreman.level);
     return;
   }
   const machine = state.machines.find((m) => m.kind === target.machine);
   if (!machine?.needService) return;
-  foreman.work = Math.min(1, foreman.work + dt / 0.7);
+  foreman.work = Math.min(1, foreman.work + dt / foremanServiceSeconds(foreman.level));
   machine.serviceProgress = Math.max(machine.serviceProgress, foreman.work);
   if (foreman.work < 1) return;
   machine.needService = false;
@@ -151,9 +164,30 @@ function foremanActor(foreman: ForemanState): Actor {
 function pickDuty(
   state: GameState,
 ): { kind: 'wake'; id: number; x: number; y: number } | { kind: 'service'; machine: string; x: number; y: number } | null {
-  const tired = state.workers.find((w) => w.tired);
-  if (tired) return { kind: 'wake', id: tired.id, x: tired.x, y: tired.y };
-  const machine = state.machines.find((m) => m.needService);
-  if (machine) return { kind: 'service', machine: machine.kind, x: machine.x, y: machine.y };
+  const fx = state.foreman.x;
+  const fy = state.foreman.y;
+  let nearestTired: { id: number; x: number; y: number } | null = null;
+  let tiredDist = Infinity;
+  for (const worker of state.workers) {
+    if (!worker.tired) continue;
+    const d = dist(fx, fy, worker.x, worker.y);
+    if (d < tiredDist) {
+      tiredDist = d;
+      nearestTired = worker;
+    }
+  }
+  if (nearestTired) return { kind: 'wake', id: nearestTired.id, x: nearestTired.x, y: nearestTired.y };
+
+  let nearestMachine: { kind: string; x: number; y: number } | null = null;
+  let machineDist = Infinity;
+  for (const machine of state.machines) {
+    if (!machine.needService) continue;
+    const d = dist(fx, fy, machine.x, machine.y);
+    if (d < machineDist) {
+      machineDist = d;
+      nearestMachine = machine;
+    }
+  }
+  if (nearestMachine) return { kind: 'service', machine: nearestMachine.kind, x: nearestMachine.x, y: nearestMachine.y };
   return null;
 }
