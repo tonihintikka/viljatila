@@ -136,9 +136,32 @@ export interface Upgrades {
   workerSpeed: number;
 }
 
+export type FlyKind = 'cash' | 'item';
+
+export interface FlyFx {
+  id: number;
+  kind: FlyKind;
+  item?: ItemId;
+  fromX: number;
+  fromY: number;
+  toX: number;
+  toY: number;
+  t: number;
+  dur: number;
+  arc: number;
+}
+
+export interface PopFx {
+  id: string;
+  x: number;
+  y: number;
+  t: number;
+}
+
 export interface SaveData {
   version: 1;
   coins: number;
+  cashPile: number;
   upgrades: Upgrades;
   pads: Record<string, { remaining: number; unlocked: boolean; level: number }>;
   fields: Record<string, number[]>;

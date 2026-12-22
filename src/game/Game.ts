@@ -2,6 +2,7 @@ import { GameAudio } from './audio';
 import {
   BAKERY_IN,
   BAKERY_OUT,
+  CASH_PAD,
   CROPS,
   FIELD_DEFS,
   ITEMS,
@@ -20,15 +21,17 @@ import {
   workerSpeedFor,
 } from './config';
 import { InputController } from './input';
-import { renderGame, type Camera } from './render';
+import { GameRenderer } from './render3d';
 import { clearSave, loadSave, writeSave } from './save';
 import type {
   Actor,
   Field,
   Floater,
+  FlyFx,
   ItemId,
   Machine,
   Particle,
+  PopFx,
   Processor,
   Rect,
   SaveData,
@@ -63,8 +66,7 @@ function makeStalks(field: Field): Stalk[] {
 }
 
 export class Game {
-  private canvas: HTMLCanvasElement;
-  private ctx: CanvasRenderingContext2D;
+  private renderer: GameRenderer;
   private input: InputController;
   private ui: GameUI;
   private audio = new GameAudio();
@@ -76,29 +78,30 @@ export class Game {
   private pads: UnlockPad[] = [];
   private particles: Particle[] = [];
   private floaters: Floater[] = [];
+  private flies: FlyFx[] = [];
+  private pops: PopFx[] = [];
   private mill: Processor;
   private bakery: Processor;
-  private camera: Camera = { x: 900, y: 560, zoom: 1 };
   private time = 0;
   private last = 0;
   private sellCd = 0;
   private depositCd = 0;
   private padPayCd = 0;
+  private cashCd = 0;
   private saveCd = 0;
   private nextWorkerId = 1;
+  private nextFlyId = 1;
   private running = false;
   private persistEnabled = true;
   coins = 0;
+  cashPile = 0;
 
   constructor(canvas: HTMLCanvasElement) {
-    this.canvas = canvas;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) throw new Error('Canvas 2D puuttuu');
-    this.ctx = ctx;
     this.ui = new GameUI();
     this.input = new InputController(canvas, document.getElementById('joystick')!);
     this.save = loadSave();
     this.coins = this.save.coins;
+    this.cashPile = this.save.cashPile;
     this.audio.setMuted(this.save.muted);
     this.mill = { ...this.save.mill };
     this.bakery = { ...this.save.bakery };
@@ -114,8 +117,8 @@ export class Game {
     this.buildWorld();
     this.applySave();
     this.bindUi();
-    this.resize();
-    window.addEventListener('resize', () => this.resize());
+    this.renderer = new GameRenderer(canvas);
+    window.addEventListener('resize', () => this.renderer.resize());
     window.addEventListener('pagehide', () => this.persist());
     window.addEventListener('pageshow', () => this.resumeFromBackground());
     document.addEventListener('visibilitychange', () => {
@@ -134,7 +137,7 @@ export class Game {
       const dt = Math.min(0.05, (now - this.last) / 1000);
       this.last = now;
       this.update(dt);
-      this.draw();
+      this.draw(dt);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -208,18 +211,6 @@ export class Game {
     window.addEventListener('pointerdown', unlockAudio, { once: true });
   }
 
-  private resize(): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.canvas.width = Math.floor(w * dpr);
-    this.canvas.height = Math.floor(h * dpr);
-    this.canvas.style.width = `${w}px`;
-    this.canvas.style.height = `${h}px`;
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    this.camera.zoom = clamp(w / 420, 0.72, 1.15);
-  }
-
   private update(dt: number): void {
     this.time += dt;
     this.input.enabled = !this.ui.modalOpen;
@@ -228,14 +219,13 @@ export class Game {
     this.updateCrops(dt);
     this.updateHarvest(this.player, dt, harvestRadiusFor(this.save.upgrades.harvest), harvestIntervalFor(this.save.upgrades.harvest));
     this.updateSell(this.player, dt, true);
+    this.updateCashPickup(dt);
     this.updateStations(dt);
     this.updatePads(dt);
     this.updateWorkers(dt);
     this.updateMachines(dt);
     this.updateProcessors(dt);
     this.updateFx(dt);
-    this.camera.x += (this.player.x - this.camera.x) * Math.min(1, dt * 4.2);
-    this.camera.y += (this.player.y - this.camera.y) * Math.min(1, dt * 4.2);
     this.ui.updateHud({
       coins: this.coins,
       carry: this.player.carry.length,
@@ -243,7 +233,7 @@ export class Game {
       level: this.farmLevel(),
       muted: this.save.muted,
     });
-    if (this.player.carry.length > 0 || this.coins > 0) {
+    if (this.player.carry.length > 0 || this.coins > 0 || this.cashPile > 0) {
       this.save.tutorialDone = true;
       this.ui.hideHint();
     }
@@ -310,7 +300,10 @@ export class Game {
     actor.harvestCd = interval;
     actor.swing = 1;
     this.burst(best.stalk.x, best.stalk.y, CROPS[best.field.crop].head, 6);
-    if (actor === this.player) this.audio.harvest();
+    if (actor === this.player) {
+      this.audio.harvest();
+      this.audio.stack('grain');
+    }
   }
 
   private updateSell(actor: Actor, dt: number, fromPlayer: boolean): void {
@@ -323,18 +316,42 @@ export class Game {
     const item = actor.carry.pop();
     if (!item) return;
     const value = this.itemValue(item);
-    if (fromPlayer || actor !== this.player) {
-      this.coins += value;
-    }
-    this.burst(SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 20, '#f0c43a', 8, 'coin');
+    this.cashPile += value;
+    this.spawnFly('item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 20, 0.28, 18, item);
+    this.spawnFly(
+      'cash',
+      SELL_ZONE.x + SELL_ZONE.w / 2,
+      SELL_ZONE.y + 20,
+      CASH_PAD.x + CASH_PAD.w / 2,
+      CASH_PAD.y + CASH_PAD.h / 2,
+      0.38,
+      26,
+    );
+    this.burst(CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, '#2fbf5a', 6, 'coin');
     this.floaters.push({
       x: actor.x,
       y: actor.y - 30,
       text: `+${value} €`,
       life: 1,
-      color: '#ffe58a',
+      color: '#9dffb0',
     });
-    if (fromPlayer) this.audio.coin();
+    if (fromPlayer) {
+      this.audio.coin();
+      this.audio.stack('cash');
+    }
+  }
+
+  private updateCashPickup(dt: number): void {
+    this.cashCd -= dt;
+    const cx = CASH_PAD.x + CASH_PAD.w / 2;
+    const cy = CASH_PAD.y + CASH_PAD.h / 2;
+    if (this.cashPile <= 0 || dist(this.player.x, this.player.y, cx, cy) > 52 || this.cashCd > 0) return;
+    const take = Math.min(this.cashPile, Math.max(1, Math.ceil(this.cashPile * 0.18)));
+    this.cashPile -= take;
+    this.coins += take;
+    this.cashCd = 0.06;
+    this.spawnFly('cash', cx, cy, this.player.x, this.player.y, 0.32, 22);
+    this.audio.stack('cash');
   }
 
   private itemValue(item: ItemId): number {
@@ -358,6 +375,7 @@ export class Game {
       this.mill.output -= 1;
       p.carry.push('jauho');
       this.depositCd = 0.08;
+      this.audio.stack('grain');
     } else if (this.bakery.unlocked && inRect(p.x, p.y, BAKERY_IN, 6)) {
       const idx = p.carry.indexOf('jauho');
       if (idx >= 0 && this.bakery.input < 40) {
@@ -370,6 +388,7 @@ export class Game {
       this.bakery.output -= 1;
       p.carry.push('leipa');
       this.depositCd = 0.08;
+      this.audio.stack('grain');
     }
   }
 
@@ -381,7 +400,9 @@ export class Game {
     this.coins -= pay;
     pad.remaining -= pay;
     this.padPayCd = 0.04;
-    this.burst(pad.x, pad.y, '#f0c43a', 2, 'coin');
+    this.spawnFly('cash', this.player.x, this.player.y, pad.x, pad.y, 0.28, 20);
+    this.burst(pad.x, pad.y, '#2fbf5a', 2, 'coin');
+    this.audio.stack('cash');
     if (pad.remaining <= 0) this.completePad(pad);
   }
 
@@ -414,10 +435,23 @@ export class Game {
     if (pad.kind === 'field' && pad.fieldId) {
       const field = this.fields.find((f) => f.id === pad.fieldId);
       if (field) field.unlocked = true;
+      this.pops.push({ id: pad.fieldId ?? pad.id, x: pad.x, y: pad.y, t: 0 });
     }
-    if (pad.kind === 'mill') this.mill.unlocked = true;
-    if (pad.kind === 'bakery') this.bakery.unlocked = true;
-    if (pad.kind === 'silo') this.refreshCapacity();
+    if (pad.kind === 'mill') {
+      this.mill.unlocked = true;
+      this.pops.push({ id: 'mill', x: pad.x, y: pad.y, t: 0 });
+    }
+    if (pad.kind === 'bakery') {
+      this.bakery.unlocked = true;
+      this.pops.push({ id: 'bakery', x: pad.x, y: pad.y, t: 0 });
+    }
+    if (pad.kind === 'silo') {
+      this.refreshCapacity();
+      this.pops.push({ id: 'silo', x: pad.x, y: pad.y, t: 0 });
+    }
+    if (pad.kind === 'traktori' || pad.kind === 'puimuri') {
+      this.pops.push({ id: pad.kind, x: pad.x, y: pad.y, t: 0 });
+    }
     this.syncUnlockSpawns();
     this.audio.unlock();
     this.burst(pad.x, pad.y, '#fff6dc', 18);
@@ -476,12 +510,7 @@ export class Game {
         this.updateHarvest(w, dt, 30, 0.22);
       }
       if (inRect(w.x, w.y, SELL_ZONE, 10) && w.carry.length) {
-        const item = w.carry.pop();
-        if (item) {
-          const value = this.itemValue(item);
-          this.coins += value;
-          this.floaters.push({ x: w.x, y: w.y - 24, text: `+${value} €`, life: 0.8, color: '#ffe58a' });
-        }
+        this.updateSell(w, dt, false);
       }
       if (this.mill.unlocked && inRect(w.x, w.y, MILL_IN, 8)) {
         const idx = w.carry.findIndex((c) => c === 'vehna' || c === 'ohra');
@@ -639,6 +668,35 @@ export class Game {
       f.y -= 28 * dt;
     }
     this.floaters = this.floaters.filter((f) => f.life > 0);
+    for (const fly of this.flies) fly.t += dt;
+    this.flies = this.flies.filter((fly) => fly.t < fly.dur);
+    for (const pop of this.pops) pop.t += dt;
+    this.pops = this.pops.filter((pop) => pop.t < 0.8);
+  }
+
+  private spawnFly(
+    kind: FlyFx['kind'],
+    fromX: number,
+    fromY: number,
+    toX: number,
+    toY: number,
+    dur: number,
+    arc: number,
+    item?: ItemId,
+  ): void {
+    if (this.flies.length > 28) this.flies.shift();
+    this.flies.push({
+      id: this.nextFlyId++,
+      kind,
+      item,
+      fromX,
+      fromY,
+      toX,
+      toY,
+      t: 0,
+      dur,
+      arc,
+    });
   }
 
   private burst(x: number, y: number, color: string, n: number, kind: Particle['kind'] = 'spark'): void {
@@ -684,7 +742,7 @@ export class Game {
     const open = this.pads.filter((p) => this.padActive(p));
     if (!open.length) return null;
     open.sort((a, b) => a.remaining - b.remaining);
-    return open.find((p) => p.remaining <= this.coins + 8) ?? open[0];
+    return open.find((p) => p.remaining <= this.coins + this.cashPile + 8) ?? open[0];
   }
 
   private persist(): void {
@@ -696,6 +754,7 @@ export class Game {
     this.save = {
       ...this.save,
       coins: this.coins,
+      cashPile: this.cashPile,
       pads,
       fields,
       mill: { ...this.mill },
@@ -740,12 +799,10 @@ export class Game {
     this.persist();
   }
 
-  private draw(): void {
-    const dpr = Math.min(2, window.devicePixelRatio || 1);
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    renderGame(this.ctx, {
+  private draw(dt: number): void {
+    this.renderer.render({
       time: this.time,
-      camera: this.camera,
+      dt,
       player: this.player,
       workers: this.workers,
       machines: this.machines,
@@ -753,6 +810,8 @@ export class Game {
       pads: this.pads,
       particles: this.particles,
       floaters: this.floaters,
+      flies: this.flies,
+      pops: this.pops,
       millUnlocked: this.mill.unlocked,
       bakeryUnlocked: this.bakery.unlocked,
       siloUnlocked: Boolean(this.pads.find((p) => p.id === 'unlock-silo')?.unlocked),
@@ -761,6 +820,8 @@ export class Game {
       bakeryInput: this.bakery.input,
       bakeryOutput: this.bakery.output,
       nextPad: this.nextPad(),
+      cashPile: this.cashPile,
+      coins: this.coins,
       canvasW: window.innerWidth,
       canvasH: window.innerHeight,
     });
@@ -770,6 +831,7 @@ export class Game {
     const api = {
       snapshot: () => ({
         coins: this.coins,
+        cashPile: this.cashPile,
         carry: this.player.carry.length,
         items: [...this.player.carry],
         capacity: this.player.capacity,
@@ -779,6 +841,9 @@ export class Game {
       }),
       giveCoins: (n: number) => {
         this.coins += n;
+      },
+      giveCashPile: (n: number) => {
+        this.cashPile += n;
       },
       teleport: (x: number, y: number) => {
         this.player.x = x;
