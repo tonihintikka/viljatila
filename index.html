@@ -23,13 +23,17 @@
 
       <header id="hud">
         <div class="hud-row">
-          <div class="chip" id="chip-coins" title="Kolikot">
+          <div class="chip" id="chip-coins" title="Talletetut rahat">
             <span class="chip-ico">€</span>
             <span id="hud-coins">0</span>
           </div>
+          <div class="chip" id="chip-carried" title="Kannossa olevat rahat">
+            <span class="chip-ico">💵</span>
+            <span id="hud-carried">0</span>
+          </div>
           <div class="chip" id="chip-carry" title="Kannossa">
             <span class="chip-ico">🌾</span>
-            <span id="hud-carry">0/20</span>
+            <span id="hud-carry">0/8</span>
           </div>
           <div class="chip" id="chip-level" title="Tilan taso">
             <span class="chip-ico">⌂</span>
@@ -43,7 +47,12 @@
         </div>
       </header>
 
-      <p id="hint">Vedä peukalolla · Kerää vilja · Myy varastolla · Kävele kassan yli</p>
+      <div id="rush-banner" hidden>
+        <strong id="rush-text">Kiiretilaus!</strong>
+        <div class="rush-track"><div id="rush-fill"></div></div>
+      </div>
+
+      <p id="hint">Kerää vilja · Myy varastolla · Hae rahat kassalta · Vie tilitoimistoon</p>
 
       <div id="joystick" hidden>
         <div class="joy-base"></div>
@@ -52,7 +61,7 @@
 
       <div id="modal-upgrades" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="upg-title">
-          <h2 id="upg-title">Johtajan päivitykset</h2>
+          <h2 id="upg-title">Työkalupaja / Varusteet</h2>
           <div id="upgrade-list"></div>
           <button type="button" class="close-btn" data-close="modal-upgrades">Sulje</button>
         </div>

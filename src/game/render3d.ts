@@ -1,6 +1,7 @@
 import { ActorView } from './render/actors';
 import { BuyerView } from './render/buyers';
 import { CropView } from './render/crops';
+import { DutyView } from './render/duties';
 import { OverlayView } from './render/overlays';
 import { SceneRig } from './render/scene';
 import type { RenderState } from './render/types';
@@ -16,6 +17,7 @@ export class GameRenderer {
   private actors: ActorView;
   private buyers: BuyerView;
   private overlays: OverlayView;
+  private duties: DutyView;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -25,6 +27,7 @@ export class GameRenderer {
     this.actors = new ActorView(this.sceneRig.scene);
     this.buyers = new BuyerView();
     this.overlays = new OverlayView();
+    this.duties = new DutyView();
     this.sceneRig.resize();
   }
 
@@ -38,6 +41,7 @@ export class GameRenderer {
     this.actors.sync(state, this.sceneRig.scene);
     this.buyers.sync(state, this.sceneRig.scene);
     this.overlays.sync(state, this.sceneRig.scene);
+    this.duties.sync(state, this.sceneRig.scene);
     this.sceneRig.updateCamera(state);
     this.actors.updateCharacters(state);
     this.buyers.update(state);
@@ -50,6 +54,7 @@ export class GameRenderer {
     this.world.updateBuildings(state, this.sceneRig.quality.decor);
     this.overlays.updateFloaters(state, this.sceneRig);
     this.overlays.updateArrow(state, this.sceneRig);
+    this.duties.update(state, this.sceneRig);
     this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
     this.sceneRig.trackQuality(performance.now() - t0, state.time);
   }

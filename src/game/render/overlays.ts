@@ -2,21 +2,13 @@ import * as THREE from 'three';
 import { wx, wz } from '../config';
 import { makeUnlockPad, updateLabelSprite } from '../models';
 import type { UnlockPad } from '../types';
+import { padGateMet, padLockLabel, padShown } from '../systems/progression';
 import type { SceneRig } from './scene';
 import type { RenderState } from './types';
 
 function padCost(pad: UnlockPad): number {
   if (!pad.repeatable) return pad.cost;
   return Math.round(pad.cost * Math.pow(1.7, pad.level));
-}
-
-function padVisible(pad: UnlockPad, pads: UnlockPad[]): boolean {
-  if (pad.repeatable && pad.level >= pad.maxLevel) return false;
-  if (!pad.repeatable && pad.unlocked) return false;
-  return pad.requires.every((id) => {
-    const req = pads.find((p) => p.id === id);
-    return Boolean(req && (req.unlocked || req.level > 0));
-  });
 }
 
 export class OverlayView {
@@ -49,7 +41,7 @@ export class OverlayView {
     for (const pad of state.pads) {
       const rig = this.padRigs.get(pad.id);
       if (!rig) continue;
-      const visible = padVisible(pad, state.pads);
+      const visible = padShown(state.pads, pad);
       rig.visible = visible;
       if (!visible) continue;
       rig.position.set(wx(pad.x), 0, wz(pad.y));
@@ -58,7 +50,11 @@ export class OverlayView {
       const fill = rig.getObjectByName('fill');
       if (fill) fill.scale.set(Math.max(0.08, progress), 1, Math.max(0.08, progress));
       const label = rig.getObjectByName('label') as THREE.Sprite | undefined;
-      if (label) updateLabelSprite(label, pad.label, `${Math.ceil(pad.remaining)} €`);
+      const gated = !padGateMet(state.harvestLevel, pad);
+      if (label) {
+        if (gated) updateLabelSprite(label, pad.label, padLockLabel(pad));
+        else updateLabelSprite(label, pad.label, `${Math.ceil(pad.remaining)} €`);
+      }
     }
   }
 

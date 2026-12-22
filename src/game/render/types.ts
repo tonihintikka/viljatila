@@ -1,4 +1,17 @@
-import type { Actor, Buyer, Field, Floater, FlyFx, Machine, Particle, PopFx, UnlockPad, Worker } from '../types';
+import type {
+  Actor,
+  Buyer,
+  DutyMarker,
+  Field,
+  Floater,
+  FlyFx,
+  Machine,
+  Particle,
+  PopFx,
+  RushOrder,
+  UnlockPad,
+  Worker,
+} from '../types';
 
 export interface RenderState {
   time: number;
@@ -24,6 +37,10 @@ export interface RenderState {
   nextPad: UnlockPad | null;
   cashPile: number;
   coins: number;
+  carriedCash: number;
+  harvestLevel: number;
+  duties: DutyMarker[];
+  rush: RushOrder;
   canvasW: number;
   canvasH: number;
 }

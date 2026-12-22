@@ -115,7 +115,40 @@ function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: numbe
   ctx.closePath();
 }
 
-export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja'): THREE.Group {
+export function makeHarvestTool(level: number): THREE.Group {
+  const tool = new THREE.Group();
+  tool.name = 'tool';
+  tool.position.set(0.38, 0.7, 0.08);
+  const tier = Math.max(0, Math.min(3, Math.floor(level)));
+  if (tier === 0) {
+    const handle = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 5), MAT.woodLight, 0, 0.04, 0);
+    handle.rotation.z = 0.55;
+    const blade = mesh(new THREE.TorusGeometry(0.12, 0.02, 4, 8, Math.PI), lambert(0xc4b48a), 0.1, 0.26, 0);
+    blade.rotation.z = -0.55;
+    tool.add(handle, blade);
+  } else if (tier === 1) {
+    const handle = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.78, 5), MAT.woodLight, 0, 0.12, 0);
+    handle.rotation.z = 0.28;
+    const blade = mesh(new THREE.TorusGeometry(0.2, 0.024, 4, 10, Math.PI * 0.92), lambert(0xd9c27a), 0.16, 0.5, 0);
+    blade.rotation.z = -0.35;
+    tool.add(handle, blade);
+  } else if (tier === 2) {
+    const handle = mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.86, 5), lambert(0x8d939c), 0, 0.14, 0);
+    handle.rotation.z = 0.24;
+    const blade = mesh(new THREE.TorusGeometry(0.22, 0.026, 5, 10, Math.PI * 0.95), lambert(0xdfe6ee), 0.18, 0.54, 0);
+    blade.rotation.z = -0.32;
+    tool.add(handle, blade);
+  } else {
+    const body = mesh(new THREE.BoxGeometry(0.16, 0.18, 0.28), lambert(0xc0392b), 0.02, 0.08, 0);
+    const bar = mesh(new THREE.BoxGeometry(0.08, 0.04, 0.52), lambert(0xdfe6ee), 0.04, 0.02, 0.28);
+    const grip = mesh(new THREE.CylinderGeometry(0.03, 0.03, 0.22, 5), MAT.wood, -0.08, 0.16, -0.04);
+    tool.add(body, bar, grip);
+  }
+  tool.userData.tier = tier;
+  return tool;
+}
+
+export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja', toolLevel = 0): THREE.Group {
   const g = new THREE.Group();
   const bodyMat = kind === 'johtaja' ? MAT.overalls : kind === 'renki' ? MAT.renki : MAT.kuljettaja;
   const hatMat = kind === 'johtaja' ? MAT.straw : kind === 'renki' ? MAT.hatRenki : lambert(0x6b3e12);
@@ -145,16 +178,9 @@ export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja'): THREE.G
   cashStack.name = 'cashStack';
   cashStack.position.set(0.4, 0.98, -0.16);
 
-  const tool = new THREE.Group();
+  const tool = kind === 'kuljettaja' ? new THREE.Group() : makeHarvestTool(kind === 'johtaja' ? toolLevel : 0);
   tool.name = 'tool';
-  tool.position.set(0.38, 0.7, 0.08);
-  if (kind !== 'kuljettaja') {
-    const handle = mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.7, 5), MAT.woodLight, 0, 0.1, 0);
-    handle.rotation.z = 0.4;
-    const blade = mesh(new THREE.TorusGeometry(0.16, 0.025, 4, 8, Math.PI), lambert(0xd9c27a), 0.12, 0.42, 0);
-    blade.rotation.z = -0.4;
-    tool.add(handle, blade);
-  }
+  if (kind === 'kuljettaja') tool.position.set(0.38, 0.7, 0.08);
 
   g.add(leftLeg, rightLeg, torso, head, brim, crown, leftArm, rightArm, rack, stack, cashStack, tool);
   g.userData.kind = kind;
@@ -431,6 +457,78 @@ export function makeUnlockPad(): THREE.Group {
   label.name = 'label';
   g.add(label);
   return g;
+}
+
+export function makeOffice(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(5.4, 3.1, 4.2), lambert(0x6b4a32), 0, 1.55, 0);
+  const roof = mesh(new THREE.BoxGeometry(5.9, 0.28, 4.7), MAT.roof, 0, 3.22, 0);
+  const door = mesh(new THREE.BoxGeometry(1.15, 1.9, 0.1), MAT.trim, 0, 0.95, 2.16);
+  const win = mesh(new THREE.BoxGeometry(1.1, 0.8, 0.1), MAT.window, -1.6, 1.9, 2.16);
+  const safe = mesh(new THREE.BoxGeometry(0.9, 1.05, 0.7), lambert(0x4d5964), 1.55, 0.7, 1.4);
+  const dial = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.08, 8), MAT.straw, 1.55, 0.78, 1.78);
+  dial.rotation.x = Math.PI / 2;
+  g.add(body, roof, door, win, safe, dial);
+  const label = makeLabelSprite('TILITOIMISTO', 'Kassakaappi');
+  label.position.set(0, 4.5, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeWorkshop(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(4.8, 2.6, 3.8), MAT.wood, 0, 1.3, 0);
+  const roof = mesh(new THREE.BoxGeometry(5.3, 0.24, 4.3), MAT.roof, 0, 2.72, 0);
+  const bench = mesh(new THREE.BoxGeometry(1.8, 0.18, 0.7), MAT.woodLight, 0, 0.85, 1.7);
+  const anvil = mesh(new THREE.BoxGeometry(0.55, 0.28, 0.28), lambert(0x6d7278), 0.7, 1.08, 1.7);
+  g.add(body, roof, bench, anvil);
+  const label = makeLabelSprite('TYÖKALUPAJA', 'Varusteet');
+  label.position.set(0, 4.0, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeDutySprite(icon: string): THREE.Sprite {
+  const canvas = document.createElement('canvas');
+  canvas.width = 128;
+  canvas.height = 128;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = 'rgba(28,42,22,0.82)';
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = '64px Trebuchet MS, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(icon, 64, 70);
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+  const sprite = new THREE.Sprite(mat);
+  sprite.scale.set(1.35, 1.35, 1);
+  sprite.userData.canvas = canvas;
+  sprite.userData.tex = tex;
+  sprite.userData.icon = icon;
+  return sprite;
+}
+
+export function updateDutySprite(sprite: THREE.Sprite, icon: string): void {
+  if (sprite.userData.icon === icon) return;
+  const canvas = sprite.userData.canvas as HTMLCanvasElement;
+  const tex = sprite.userData.tex as THREE.CanvasTexture;
+  const ctx = canvas.getContext('2d')!;
+  ctx.clearRect(0, 0, 128, 128);
+  ctx.fillStyle = 'rgba(28,42,22,0.82)';
+  ctx.beginPath();
+  ctx.arc(64, 64, 52, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.font = '64px Trebuchet MS, sans-serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(icon, 64, 70);
+  tex.needsUpdate = true;
+  sprite.userData.icon = icon;
 }
 
 export function makeCashPad(): THREE.Group {

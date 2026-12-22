@@ -2,16 +2,17 @@ import {
   BAKERY_IN,
   BAKERY_OUT,
   CASH_PAD,
-  CASH_PICKUP_RADIUS,
   ITEMS,
   MILL_IN,
   MILL_OUT,
   SELL_ZONE,
 } from '../config';
-import { dist, inRect } from '../math';
+import { inRect } from '../math';
 import type { GameState } from '../state';
 import type { Actor, ItemId } from '../types';
+import { noteSale } from './duties';
 import { burst, spawnFly } from './fx';
+import { addCashToPile } from './treasury';
 
 export function itemValue(state: GameState, item: ItemId): number {
   const silo = state.pads.find((p) => p.id === 'unlock-silo')?.unlocked ? 1.3 : 1;
@@ -29,7 +30,8 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   if (!item) return;
   const value = itemValue(state, item);
   state.marketStock.push({ item, age: 0 });
-  state.cashPile += value;
+  addCashToPile(state, value);
+  noteSale(state, item);
   spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 20, 0.28, 18, item);
   spawnFly(
     state,
@@ -53,22 +55,6 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
     state.audio.coin();
     state.audio.stack('cash');
   }
-}
-
-export function updateCashPickup(state: GameState, dt: number): void {
-  state.cashCd -= dt;
-  const cx = CASH_PAD.x + CASH_PAD.w / 2;
-  const cy = CASH_PAD.y + CASH_PAD.h / 2;
-  const nearPad =
-    inRect(state.player.x, state.player.y, CASH_PAD, 36) ||
-    dist(state.player.x, state.player.y, cx, cy) <= CASH_PICKUP_RADIUS;
-  if (state.cashPile <= 0 || !nearPad || state.cashCd > 0) return;
-  const take = Math.min(state.cashPile, Math.max(1, Math.ceil(state.cashPile * 0.22)));
-  state.cashPile -= take;
-  state.coins += take;
-  state.cashCd = 0.06;
-  spawnFly(state, 'cash', cx, cy, state.player.x, state.player.y, 0.32, 22);
-  state.audio.stack('cash');
 }
 
 export function updateStations(state: GameState, dt: number): void {

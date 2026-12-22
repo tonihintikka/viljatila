@@ -3,6 +3,7 @@ import type { GameUI } from './ui';
 import type {
   Actor,
   Buyer,
+  DutyMarker,
   Field,
   Floater,
   FlyFx,
@@ -11,6 +12,7 @@ import type {
   Particle,
   PopFx,
   Processor,
+  RushOrder,
   SaveData,
   UnlockPad,
   Worker,
@@ -33,18 +35,26 @@ export interface GameState {
   bakery: Processor;
   coins: number;
   cashPile: number;
+  carriedCash: number;
   sellCd: number;
   depositCd: number;
   padPayCd: number;
   cashCd: number;
+  officeCd: number;
   customerCd: number;
   vanCd: number;
   truckCd: number;
+  rushCd: number;
+  cashWarnCd: number;
+  workshopArmed: boolean;
   nextWorkerId: number;
   nextFlyId: number;
   nextBuyerId: number;
   persistEnabled: boolean;
+  rush: RushOrder;
+  duties: DutyMarker[];
   audio: GameAudio;
   ui: GameUI;
   persist: () => void;
+  openWorkshop: () => void;
 }

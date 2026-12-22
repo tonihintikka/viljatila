@@ -1,9 +1,10 @@
-import { capacityFor, createPads, upgradeCost } from '../config';
+import { STAFF_TOOL_LEVEL, UPGRADE_INFO, capacityFor, createPads, upgradeCost } from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { UnlockPad, UpgradeId } from '../types';
 import { burst, spawnFly } from './fx';
-import { spawnWorker } from './workers';
+import { spendCash, spendableCash } from './treasury';
+import { spawnMachine, spawnWorker } from './workers';
 
 export function createWorldPads(state: GameState): void {
   state.pads = createPads();
@@ -13,9 +14,9 @@ export function applyPadSave(state: GameState): void {
   for (const pad of state.pads) {
     const s = state.save.pads[pad.id];
     if (!s) continue;
-    pad.remaining = s.remaining;
-    pad.unlocked = s.unlocked;
-    pad.level = s.level;
+    pad.remaining = Number.isFinite(s.remaining) ? Math.max(0, s.remaining) : pad.cost;
+    pad.unlocked = Boolean(s.unlocked);
+    pad.level = Number.isFinite(s.level) ? Math.max(0, s.level) : 0;
     if (pad.kind === 'field' && pad.fieldId && (pad.unlocked || pad.level > 0)) {
       const field = state.fields.find((f) => f.id === pad.fieldId);
       if (field) field.unlocked = true;
@@ -30,9 +31,9 @@ export function applyPadSave(state: GameState): void {
 export function updatePads(state: GameState, dt: number): void {
   state.padPayCd -= dt;
   const pad = state.pads.find((p) => padActive(state, p) && dist(state.player.x, state.player.y, p.x, p.y) < 36);
-  if (!pad || state.coins <= 0 || state.padPayCd > 0) return;
-  const pay = Math.min(state.coins, pad.remaining, Math.max(1, Math.ceil(currentPadCost(pad) * dt * 1.8)));
-  state.coins -= pay;
+  if (!pad || spendableCash(state) <= 0 || state.padPayCd > 0) return;
+  const pay = Math.min(spendableCash(state), pad.remaining, Math.max(1, Math.ceil(currentPadCost(pad) * dt * 1.8)));
+  spendCash(state, pay);
   pad.remaining -= pay;
   state.padPayCd = 0.04;
   spawnFly(state, 'cash', state.player.x, state.player.y, pad.x, pad.y, 0.28, 20);
@@ -41,16 +42,34 @@ export function updatePads(state: GameState, dt: number): void {
   if (pad.remaining <= 0) completePad(state, pad);
 }
 
-export function padActive(state: GameState, pad: UnlockPad): boolean {
+export function padRequiresMet(pads: UnlockPad[], pad: UnlockPad): boolean {
+  return pad.requires.every((id) => {
+    const req = pads.find((p) => p.id === id);
+    return Boolean(req && (req.unlocked || req.level > 0));
+  });
+}
+
+export function padGateMet(harvestLevel: number, pad: UnlockPad): boolean {
+  if (!pad.minHarvest) return true;
+  return harvestLevel >= pad.minHarvest;
+}
+
+export function padShown(pads: UnlockPad[], pad: UnlockPad): boolean {
   if (pad.repeatable) {
     if (pad.level >= pad.maxLevel) return false;
   } else if (pad.unlocked) {
     return false;
   }
-  return pad.requires.every((id) => {
-    const req = state.pads.find((p) => p.id === id);
-    return Boolean(req && (req.unlocked || req.level > 0));
-  });
+  return padRequiresMet(pads, pad);
+}
+
+export function padActive(state: GameState, pad: UnlockPad): boolean {
+  return padShown(state.pads, pad) && padGateMet(state.save.upgrades.harvest ?? 0, pad);
+}
+
+export function padLockLabel(pad: UnlockPad): string {
+  const need = pad.minHarvest ?? STAFF_TOOL_LEVEL;
+  return `Vaatii: Välineet taso ${need}`;
 }
 
 export function currentPadCost(pad: UnlockPad): number {
@@ -102,17 +121,17 @@ export function syncUnlockSpawns(state: GameState): void {
   for (let i = haveRenki; i < renki; i++) spawnWorker(state, 'renki');
   for (let i = haveCarry; i < carriers; i++) spawnWorker(state, 'kuljettaja');
   if (state.pads.find((p) => p.id === 'unlock-traktori')?.unlocked && !state.machines.some((m) => m.kind === 'traktori')) {
-    state.machines.push({ kind: 'traktori', x: 850, y: 730, angle: 0, t: 0, harvestCd: 0 });
+    spawnMachine(state, 'traktori');
   }
   if (state.pads.find((p) => p.id === 'unlock-puimuri')?.unlocked && !state.machines.some((m) => m.kind === 'puimuri')) {
-    state.machines.push({ kind: 'puimuri', x: 1250, y: 730, angle: 0, t: 1, harvestCd: 0 });
+    spawnMachine(state, 'puimuri');
   }
 }
 
 export function buyUpgrade(state: GameState, id: UpgradeId): void {
   const level = state.save.upgrades[id];
   const cost = upgradeCost(id, level);
-  if (state.coins < cost) return;
+  if (level >= UPGRADE_INFO[id].max || state.coins < cost) return;
   state.coins -= cost;
   state.save.upgrades[id] += 1;
   refreshCapacity(state);
@@ -134,7 +153,7 @@ export function nextPad(state: GameState): UnlockPad | null {
   const open = state.pads.filter((p) => padActive(state, p));
   if (!open.length) return null;
   open.sort((a, b) => a.remaining - b.remaining);
-  return open.find((p) => p.remaining <= state.coins + state.cashPile + 8) ?? open[0];
+  return open.find((p) => p.remaining <= spendableCash(state) + state.cashPile + 8) ?? open[0];
 }
 
 export function applyOffline(state: GameState): void {

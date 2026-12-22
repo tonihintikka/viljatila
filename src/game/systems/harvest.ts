@@ -2,6 +2,7 @@ import { CROPS, FIELD_DEFS } from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Actor, Field, Stalk } from '../types';
+import { noteWorkerCycle } from './duties';
 import { burst } from './fx';
 
 export function makeStalks(field: Field): Stalk[] {
@@ -66,6 +67,8 @@ export function updateHarvest(state: GameState, actor: Actor, dt: number, radius
   if (actor === state.player) {
     state.audio.harvest();
     state.audio.stack('grain');
+  } else if ('kind' in actor) {
+    noteWorkerCycle(actor as GameState['workers'][number]);
   }
 }
 

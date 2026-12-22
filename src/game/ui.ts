@@ -1,14 +1,18 @@
-import { UPGRADE_INFO, upgradeCost } from './config';
+import { UPGRADE_INFO, nextToolName, toolNameFor, upgradeCost } from './config';
 import type { HudSnapshot, UpgradeId, Upgrades } from './types';
 
 export class GameUI {
   readonly coinsEl = document.getElementById('hud-coins')!;
+  readonly carriedEl = document.getElementById('hud-carried')!;
   readonly carryEl = document.getElementById('hud-carry')!;
   readonly levelEl = document.getElementById('hud-level')!;
   readonly muteBtn = document.getElementById('btn-mute')!;
   readonly hintEl = document.getElementById('hint')!;
   readonly upgradeList = document.getElementById('upgrade-list')!;
   readonly offlineText = document.getElementById('offline-text')!;
+  readonly rushEl = document.getElementById('rush-banner')!;
+  readonly rushText = document.getElementById('rush-text')!;
+  readonly rushFill = document.getElementById('rush-fill')!;
   modalOpen = false;
 
   constructor() {
@@ -19,9 +23,17 @@ export class GameUI {
 
   updateHud(hud: HudSnapshot): void {
     this.coinsEl.textContent = String(Math.floor(Number.isFinite(hud.coins) ? hud.coins : 0));
+    const carried = Math.floor(Number.isFinite(hud.carriedCash) ? hud.carriedCash : 0);
+    this.carriedEl.textContent = String(carried);
+    this.carriedEl.parentElement?.classList.toggle('hot', carried > 0);
     this.carryEl.textContent = `${hud.carry}/${hud.capacity}`;
     this.levelEl.textContent = `Taso ${hud.level}`;
     this.muteBtn.textContent = hud.muted ? 'Pois' : 'Ääni';
+    this.rushEl.hidden = !hud.rushActive;
+    if (hud.rushActive) {
+      this.rushText.textContent = hud.rushLabel;
+      this.rushFill.style.width = `${Math.round(Math.max(0, Math.min(1, hud.rushProgress)) * 100)}%`;
+    }
   }
 
   hideHint(): void {
@@ -43,7 +55,7 @@ export class GameUI {
   }
 
   renderUpgrades(upgrades: Upgrades, coins: number, onBuy: (id: UpgradeId) => void): void {
-    const ids: UpgradeId[] = ['capacity', 'speed', 'harvest', 'workerSpeed'];
+    const ids: UpgradeId[] = ['harvest', 'capacity', 'speed', 'workerSpeed'];
     this.upgradeList.innerHTML = '';
     for (const id of ids) {
       const info = UPGRADE_INFO[id];
@@ -52,7 +64,11 @@ export class GameUI {
       const cost = upgradeCost(id, level);
       const row = document.createElement('div');
       row.className = 'upgrade-row';
-      row.innerHTML = `<div><strong>${info.name}</strong><span>Taso ${level}/${info.max} ·${info.blurb}</span></div>`;
+      const detail =
+        id === 'harvest'
+          ? `Taso ${level}/${info.max} · ${toolNameFor(level)}${maxed ? '' : ` → ${nextToolName(level)}`}`
+          : `Taso ${level}/${info.max} ·${info.blurb}`;
+      row.innerHTML = `<div><strong>${info.name}</strong><span>${detail}</span></div>`;
       const btn = document.createElement('button');
       btn.className = 'buy-btn';
       btn.type = 'button';

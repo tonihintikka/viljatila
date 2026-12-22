@@ -9,11 +9,13 @@ import {
 } from '../config';
 import { dist, inRect } from '../math';
 import type { GameState } from '../state';
-import type { Worker } from '../types';
+import type { Machine, Worker } from '../types';
+import { noteWorkerCycle, tickWorkerBoost } from './duties';
 import { itemValue, updateSell } from './economy';
 import { burst } from './fx';
 import { nearestRipe, updateHarvest } from './harvest';
 import { moveActor } from './movement';
+import { addCashToPile } from './treasury';
 
 export function spawnWorker(state: GameState, kind: 'renki' | 'kuljettaja'): void {
   state.workers.push({
@@ -29,20 +31,40 @@ export function spawnWorker(state: GameState, kind: 'renki' | 'kuljettaja'): voi
     tx: 900,
     ty: 560,
     wait: 0,
+    tired: false,
+    workCycles: 0,
+    boost: 0,
+  });
+}
+
+export function spawnMachine(state: GameState, kind: 'traktori' | 'puimuri'): void {
+  state.machines.push({
+    kind,
+    x: kind === 'traktori' ? 850 : 1250,
+    y: 730,
+    angle: 0,
+    t: kind === 'puimuri' ? 1 : 0,
+    harvestCd: 0,
+    needService: false,
+    serviceProgress: 0,
+    workTime: 0,
   });
 }
 
 export function updateWorkers(state: GameState, dt: number): void {
-  const spd = workerSpeedFor(state.save.upgrades.workerSpeed);
+  const base = workerSpeedFor(state.save.upgrades.workerSpeed);
   for (const w of state.workers) {
     w.swing = Math.max(0, w.swing - dt * 4);
     w.harvestCd = Math.max(0, w.harvestCd - dt);
     w.wait = Math.max(0, w.wait - dt);
+    tickWorkerBoost(w, dt);
+    if (w.tired) continue;
     if (w.kind === 'renki') thinkRenki(state, w);
     else thinkCarrier(state, w);
     const dx = w.tx - w.x;
     const dy = w.ty - w.y;
     const d = Math.hypot(dx, dy);
+    const spd = base * (w.boost > 0 ? 1.35 : 1);
     if (d > 4) {
       w.facing = Math.atan2(dy, dx);
       moveActor(state, w, (dx / d) * spd * dt, (dy / d) * spd * dt);
@@ -51,7 +73,9 @@ export function updateWorkers(state: GameState, dt: number): void {
       updateHarvest(state, w, dt, 30, 0.22);
     }
     if (inRect(w.x, w.y, SELL_ZONE, 10) && w.carry.length) {
+      const before = w.carry.length;
       updateSell(state, w, dt, false);
+      if (w.carry.length < before) noteWorkerCycle(w);
     }
     if (state.mill.unlocked && inRect(w.x, w.y, MILL_IN, 8)) {
       const idx = w.carry.findIndex((c) => c === 'vehna' || c === 'ohra');
@@ -135,6 +159,20 @@ export function updateMachines(state: GameState, dt: number): void {
   const fields = state.fields.filter((f) => f.unlocked);
   if (!fields.length) return;
   for (const m of state.machines) {
+    if (m.needService) continue;
+    m.workTime += dt;
+    if (m.workTime >= (m.kind === 'puimuri' ? 16 : 20)) {
+      m.needService = true;
+      m.serviceProgress = 0;
+      state.floaters.push({
+        x: m.x,
+        y: m.y - 26,
+        text: m.kind === 'puimuri' ? 'Huolto!' : 'Tankkaus!',
+        life: 1.2,
+        color: '#ffe08a',
+      });
+      continue;
+    }
     m.t = Math.max(0, m.t + dt * (m.kind === 'puimuri' ? 0.35 : 0.25));
     const fieldIndex = ((Math.floor(m.t) % fields.length) + fields.length) % fields.length;
     const field = fields[fieldIndex];
@@ -149,14 +187,23 @@ export function updateMachines(state: GameState, dt: number): void {
     const radius = m.kind === 'puimuri' ? 58 : 40;
     if (m.harvestCd <= 0) {
       m.harvestCd = m.kind === 'puimuri' ? 0.05 : 0.09;
-      for (const f of fields) {
-        for (const stalk of f.stalks) {
-          if (stalk.growth >= 1 && dist(m.x, m.y, stalk.x, stalk.y) < radius) {
-            stalk.growth = 0;
-            state.coins += Math.max(1, Math.round(itemValue(state, f.crop) * 0.6));
-            burst(state, stalk.x, stalk.y, CROPS[f.crop].head, 3);
-          }
-        }
+      harvestWithMachine(state, m, fields, radius);
+    }
+  }
+}
+
+function harvestWithMachine(
+  state: GameState,
+  m: Machine,
+  fields: GameState['fields'],
+  radius: number,
+): void {
+  for (const f of fields) {
+    for (const stalk of f.stalks) {
+      if (stalk.growth >= 1 && dist(m.x, m.y, stalk.x, stalk.y) < radius) {
+        stalk.growth = 0;
+        addCashToPile(state, Math.max(1, Math.round(itemValue(state, f.crop) * 0.6)));
+        burst(state, stalk.x, stalk.y, CROPS[f.crop].head, 3);
       }
     }
   }
