@@ -434,8 +434,9 @@ button,
   right: calc(8px + var(--safe-right));
   bottom: calc(8px + var(--safe-bottom));
   display: grid;
-  grid-template-columns: minmax(120px, 1fr) minmax(88px, 34%) minmax(120px, 1fr);
+  grid-template-columns: minmax(44px, 1fr) minmax(56px, 24%) minmax(44px, 1fr);
   gap: 8px;
+  max-width: calc(100% - 16px - var(--safe-left) - var(--safe-right));
   z-index: 6;
   pointer-events: none;
 }
@@ -462,6 +463,8 @@ button,
 .thumb-btn {
   min-height: var(--tap);
   min-width: var(--tap);
+  width: 100%;
+  max-width: 100%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -473,6 +476,8 @@ button,
   padding: 0 12px;
   position: relative;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.22);
+  overflow: hidden;
+  white-space: nowrap;
 }
 
 .thumb-btn .btn-ico {
@@ -872,6 +877,18 @@ body.hud-hidden #joystick {
   .thumb-btn {
     font-size: 12px;
     padding: 0 8px;
+    gap: 6px;
+  }
+}
+
+@media (max-width: 340px) {
+  #thumb-bar {
+    gap: 6px;
+  }
+  .thumb-btn {
+    font-size: 11px;
+    padding: 0 6px;
+    gap: 4px;
   }
 }
 
