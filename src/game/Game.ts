@@ -364,6 +364,15 @@ export class Game {
       spawnBuyer: (kind: BuyerKind) => {
         spawnBuyer(state, kind);
       },
+      unlockMill: () => {
+        state.mill.unlocked = true;
+        const pad = state.pads.find((p) => p.id === 'unlock-mylly');
+        if (pad) {
+          pad.unlocked = true;
+          pad.level = 1;
+          pad.remaining = 0;
+        }
+      },
       unlockVan: () => {
         const field = state.fields.find((f) => f.id === 'pelto-vehna-2');
         if (field) field.unlocked = true;

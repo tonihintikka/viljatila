@@ -198,7 +198,9 @@ export class ActorView {
     if (current) this.playerRig.remove(current);
     this.playerRig.add(makeBackpack(n));
     const stack = this.playerRig.getObjectByName('stack');
-    if (stack) stack.position.set(0, 1.08 + tier * 0.06, -0.34 - tier * 0.02);
+    if (stack) stack.position.set(0, 1.18 + tier * 0.08, -0.42 - tier * 0.04);
+    const cashStack = this.playerRig.getObjectByName('cashStack');
+    if (cashStack) cashStack.position.set(0.5, 1.08 + tier * 0.04, -0.22 - tier * 0.03);
   }
 
   private placeActor(

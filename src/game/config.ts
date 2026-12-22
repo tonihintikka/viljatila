@@ -91,7 +91,11 @@ export function toolNameFor(level: number): string {
 }
 
 export function nextToolName(level: number): string {
-  return toolNameFor(Math.min(TOOL_NAMES.length - 1, level + 1));
+  const current = toolNameFor(level);
+  for (let i = Math.floor(level) + 1; i < TOOL_NAMES.length; i++) {
+    if (TOOL_NAMES[i] !== current) return TOOL_NAMES[i];
+  }
+  return current;
 }
 
 export function backpackNameFor(level: number): string {
@@ -100,7 +104,11 @@ export function backpackNameFor(level: number): string {
 }
 
 export function nextBackpackName(level: number): string {
-  return backpackNameFor(Math.min(BACKPACK_NAMES.length - 1, level + 1));
+  const current = backpackNameFor(level);
+  for (let i = Math.floor(level) + 1; i < BACKPACK_NAMES.length; i++) {
+    if (BACKPACK_NAMES[i] !== current) return BACKPACK_NAMES[i];
+  }
+  return current;
 }
 
 export function backpackTier(level: number): number {
@@ -160,7 +168,7 @@ export const BARN = { x: 900, y: 250, w: 200, h: 150 };
 export const SELL_ZONE = { x: 860, y: 410, w: 180, h: 72 };
 export const CASH_PAD = { x: 868, y: 528, w: 164, h: 92 };
 export const CASH_PICKUP_RADIUS = 46;
-export const MARKET_STALL = { x: 950, y: 392 };
+export const MARKET_STALL = { x: 950, y: 448 };
 export const ROAD = { x: 40, y: 392, w: 2020, h: 52 };
 export const MARKET_STAND = { x: 1008, y: 448 };
 export const LOADING_BAY = { x: 1124, y: 418 };
