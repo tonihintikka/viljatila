@@ -87,6 +87,7 @@ export class Game {
   private saveCd = 0;
   private nextWorkerId = 1;
   private running = false;
+  private persistEnabled = true;
   coins = 0;
 
   constructor(canvas: HTMLCanvasElement) {
@@ -105,7 +106,7 @@ export class Game {
       x: this.save.player.x,
       y: this.save.player.y,
       facing: 0,
-      carry: [],
+      carry: [...this.save.carry],
       capacity: 20,
       swing: 0,
       harvestCd: 0,
@@ -116,8 +117,10 @@ export class Game {
     this.resize();
     window.addEventListener('resize', () => this.resize());
     window.addEventListener('pagehide', () => this.persist());
+    window.addEventListener('pageshow', () => this.resumeFromBackground());
     document.addEventListener('visibilitychange', () => {
       if (document.visibilityState === 'hidden') this.persist();
+      else this.resumeFromBackground();
     });
     this.applyOffline();
     this.exposeDebug();
@@ -197,6 +200,7 @@ export class Game {
       document.getElementById('reset-confirm')!.hidden = true;
     });
     document.getElementById('btn-reset-yes')!.addEventListener('click', () => {
+      this.persistEnabled = false;
       clearSave();
       location.reload();
     });
@@ -684,6 +688,7 @@ export class Game {
   }
 
   private persist(): void {
+    if (!this.persistEnabled) return;
     const fields: SaveData['fields'] = {};
     for (const field of this.fields) fields[field.id] = field.stalks.map((s) => s.growth);
     const pads: SaveData['pads'] = {};
@@ -696,21 +701,40 @@ export class Game {
       mill: { ...this.mill },
       bakery: { ...this.bakery },
       player: { x: this.player.x, y: this.player.y },
+      carry: [...this.player.carry],
     };
     writeSave(this.save);
   }
 
+  private resumeFromBackground(): void {
+    this.last = performance.now();
+    this.applyOffline();
+  }
+
   private applyOffline(): void {
     const elapsed = (Date.now() - this.save.lastSave) / 1000;
-    if (elapsed < 45) return;
-    const workers = (this.save.pads['unlock-renki']?.level ?? 0) + (this.save.pads['unlock-kuljettaja']?.level ?? 0);
+    if (elapsed < 45) {
+      this.save.lastSave = Date.now();
+      return;
+    }
+    const workers =
+      (this.pads.find((p) => p.id === 'unlock-renki')?.level ?? 0) +
+      (this.pads.find((p) => p.id === 'unlock-kuljettaja')?.level ?? 0);
     const machines =
-      (this.save.pads['unlock-traktori']?.unlocked ? 1 : 0) + (this.save.pads['unlock-puimuri']?.unlocked ? 2 : 0);
-    if (workers + machines <= 0) return;
+      (this.pads.find((p) => p.id === 'unlock-traktori')?.unlocked ? 1 : 0) +
+      (this.pads.find((p) => p.id === 'unlock-puimuri')?.unlocked ? 2 : 0);
     const capped = Math.min(elapsed, 8 * 3600);
+    this.save.lastSave = Date.now();
+    if (workers + machines <= 0) {
+      this.persist();
+      return;
+    }
     const rate = workers * 0.55 + machines * 1.1;
     const earned = Math.floor(capped * rate);
-    if (earned <= 0) return;
+    if (earned <= 0) {
+      this.persist();
+      return;
+    }
     this.coins += earned;
     this.ui.showOffline(capped, earned);
     this.persist();
@@ -747,6 +771,7 @@ export class Game {
       snapshot: () => ({
         coins: this.coins,
         carry: this.player.carry.length,
+        items: [...this.player.carry],
         capacity: this.player.capacity,
         player: { x: this.player.x, y: this.player.y },
         pads: this.pads.map((p) => ({ id: p.id, remaining: p.remaining, unlocked: p.unlocked, level: p.level })),

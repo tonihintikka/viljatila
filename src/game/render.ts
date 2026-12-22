@@ -62,7 +62,8 @@ export function worldToScreen(cam: Camera, x: number, y: number, cw: number, ch:
 
 export function renderGame(ctx: CanvasRenderingContext2D, state: RenderState): void {
   const { canvasW: cw, canvasH: ch, camera: cam } = state;
-  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  const dpr = cw > 0 ? ctx.canvas.width / cw : 1;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
   ctx.clearRect(0, 0, cw, ch);
   ctx.fillStyle = '#3f7d34';
   ctx.fillRect(0, 0, cw, ch);

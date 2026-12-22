@@ -147,6 +147,7 @@ export interface SaveData {
   muted: boolean;
   lastSave: number;
   player: Vec2;
+  carry: ItemId[];
   tutorialDone: boolean;
 }
 

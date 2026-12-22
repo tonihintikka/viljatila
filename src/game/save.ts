@@ -1,5 +1,10 @@
-import { SAVE_KEY, createPads } from './config';
-import type { SaveData } from './types';
+import { ITEMS, SAVE_KEY, createPads } from './config';
+import type { ItemId, SaveData } from './types';
+
+function sanitizeCarry(value: unknown): ItemId[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is ItemId => typeof item === 'string' && item in ITEMS);
+}
 
 export function defaultSave(): SaveData {
   const pads: SaveData['pads'] = {};
@@ -17,6 +22,7 @@ export function defaultSave(): SaveData {
     muted: false,
     lastSave: Date.now(),
     player: { x: 900, y: 560 },
+    carry: [],
     tutorialDone: false,
   };
 }
@@ -36,6 +42,7 @@ export function loadSave(): SaveData {
       mill: { ...base.mill, ...parsed.mill },
       bakery: { ...base.bakery, ...parsed.bakery },
       player: { ...base.player, ...parsed.player },
+      carry: sanitizeCarry(parsed.carry),
     };
   } catch {
     return defaultSave();
