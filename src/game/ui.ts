@@ -12,6 +12,7 @@ import {
   upgradeCost,
 } from './config';
 import type { HudSnapshot, LicenseId, Licenses, UpgradeId, Upgrades } from './types';
+import { ReturnCard } from './ui/returnCard';
 
 export class GameUI {
   readonly coinsEl = document.getElementById('hud-coins')!;
@@ -27,6 +28,14 @@ export class GameUI {
   readonly rushEl = document.getElementById('rush-banner')!;
   readonly rushText = document.getElementById('rush-text')!;
   readonly rushFill = document.getElementById('rush-fill')!;
+  readonly goalEl = document.getElementById('goal-banner')!;
+  readonly goalCopy = document.getElementById('goal-copy')!;
+  readonly goalFill = document.getElementById('goal-fill')!;
+  readonly comboEl = document.getElementById('combo-hud')!;
+  readonly comboLabel = document.getElementById('combo-label')!;
+  readonly comboFill = document.getElementById('combo-fill')!;
+  readonly returnCard = new ReturnCard();
+  onReturnCollect: (() => void) | null = null;
   modalOpen = false;
 
   constructor() {
@@ -49,6 +58,14 @@ export class GameUI {
       this.rushText.textContent = hud.rushLabel;
       this.rushFill.style.width = `${Math.round(Math.max(0, Math.min(1, hud.rushProgress)) * 100)}%`;
     }
+    this.goalCopy.textContent = hud.goalLabel || 'Seuraava tavoite';
+    this.goalFill.style.width = `${Math.round(Math.max(0, Math.min(100, hud.goalPercent)))}%`;
+    this.goalEl.classList.toggle('near-ready', hud.goalNearReady);
+    this.goalEl.classList.toggle('ready', hud.goalReady);
+    this.comboEl.hidden = !hud.comboVisible;
+    this.comboEl.classList.toggle('fever', hud.feverActive);
+    this.comboLabel.textContent = hud.comboLabel;
+    this.comboFill.style.width = `${Math.round(Math.max(0, Math.min(1, hud.comboMeter)) * 100)}%`;
   }
 
   hideHint(): void {
@@ -66,10 +83,10 @@ export class GameUI {
     const el = document.getElementById(id);
     if (!el) return;
     el.hidden = true;
-    this.modalOpen = Boolean(document.querySelector('.modal:not([hidden])'));
+    this.modalOpen = Boolean(document.querySelector('.modal:not([hidden])')) || this.returnCard.visible;
   }
 
-  renderUpgrades(upgrades: Upgrades, coins: number, onBuy: (id: UpgradeId) => void): void {
+  renderUpgrades(upgrades: Upgrades, funds: number, onBuy: (id: UpgradeId) => void): void {
     const ids: UpgradeId[] = ['harvest', 'capacity', 'speed', 'workerSpeed'];
     this.upgradeList.innerHTML = '';
     for (const id of ids) {
@@ -92,14 +109,14 @@ export class GameUI {
       btn.className = 'buy-btn';
       btn.type = 'button';
       btn.textContent = maxed ? 'Max' : `${cost} €`;
-      btn.disabled = maxed || coins < cost;
+      btn.disabled = maxed || funds < cost;
       btn.addEventListener('click', () => onBuy(id));
       row.appendChild(btn);
       this.upgradeList.appendChild(row);
     }
   }
 
-  renderLicenses(licenses: Licenses, coins: number, onBuy: (id: LicenseId) => void): void {
+  renderLicenses(licenses: Licenses, funds: number, onBuy: (id: LicenseId) => void): void {
     this.licenseList.innerHTML = '';
     for (const id of LICENSE_ORDER) {
       const info = LICENSE_INFO[id];
@@ -121,7 +138,7 @@ export class GameUI {
       btn.className = 'buy-btn';
       btn.type = 'button';
       btn.textContent = maxed ? 'OK' : `${cost} €`;
-      btn.disabled = maxed || locked || coins < cost;
+      btn.disabled = maxed || locked || funds < cost;
       btn.addEventListener('click', () => onBuy(id));
       row.appendChild(btn);
       this.licenseList.appendChild(row);
@@ -132,5 +149,13 @@ export class GameUI {
     const mins = Math.max(1, Math.round(seconds / 60));
     this.offlineText.textContent = `Olit poissa noin ${mins} min. Tila tuotti ${coins} € kassalle. Hae rahat Raha-alueelta.`;
     this.open('modal-offline');
+  }
+
+  showReturn(seconds: number, earned: number, cashPile: number): void {
+    this.returnCard.show({ seconds, earned, cashPile }, () => {
+      this.modalOpen = Boolean(document.querySelector('.modal:not([hidden])'));
+      this.onReturnCollect?.();
+    });
+    this.modalOpen = true;
   }
 }

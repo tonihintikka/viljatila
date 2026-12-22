@@ -214,6 +214,21 @@ export interface FlyFx {
   arc: number;
 }
 
+export interface HarvestPopFx {
+  item: ItemId;
+  fromX: number;
+  fromY: number;
+  t: number;
+  dur: number;
+}
+
+export interface CameraFocus {
+  x: number;
+  y: number;
+  left: number;
+  duration: number;
+}
+
 export interface PopFx {
   id: string;
   x: number;
@@ -313,6 +328,13 @@ export interface HudSnapshot {
   rushProgress: number;
   rushActive: boolean;
   goalLabel: string;
+  goalPercent: number;
+  goalNearReady: boolean;
+  goalReady: boolean;
+  comboVisible: boolean;
+  comboLabel: string;
+  comboMeter: number;
+  feverActive: boolean;
 }
 
 export interface NextGoal {

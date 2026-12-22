@@ -27,8 +27,6 @@ export class ActorView {
   private cashPileMesh: THREE.InstancedMesh;
   private flyCash: THREE.InstancedMesh;
   private flyItems: THREE.InstancedMesh;
-  private sway = { x: 0, z: 0, vx: 0, vz: 0 };
-  private lastFacing = 0;
 
   constructor(scene: THREE.Scene) {
     this.playerRig = makeCharacter('johtaja', 0);
@@ -82,10 +80,10 @@ export class ActorView {
   updateCharacters(state: RenderState): void {
     this.syncPlayerTool(state.harvestLevel);
     this.syncPlayerBackpack(state.capacityLevel);
-    this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash, state.harvestLevel);
+    this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash, state.harvestLevel, Boolean(state.feverActive));
     for (const worker of state.workers) {
       const rig = this.workerRigs.get(worker.id);
-      if (rig) this.placeActor(rig, worker, state.time, false, 0, 0);
+      if (rig) this.placeActor(rig, worker, state.time, false, 0, 0, false);
     }
   }
 
@@ -220,6 +218,7 @@ export class ActorView {
     isPlayer: boolean,
     carriedCash: number,
     harvestLevel: number,
+    feverActive: boolean,
   ): void {
     const moving = Math.hypot(actor.x - (rig.userData.lx ?? actor.x), actor.y - (rig.userData.ly ?? actor.y)) > 0.4;
     rig.userData.lx = actor.x;
@@ -242,6 +241,7 @@ export class ActorView {
       const sweeping = harvestLevel >= 2 ? 1.35 : 1;
       tool.rotation.x = actor.swing > 0 ? -1.1 * sweeping + (1 - actor.swing) * 1.8 : 0.15;
       tool.rotation.z = actor.swing > 0 && harvestLevel >= 2 ? Math.sin((1 - actor.swing) * Math.PI) * 0.8 : 0;
+      if (isPlayer) this.tintFeverTool(tool, feverActive, time);
     }
     const orbit = rig.getObjectByName('orbitTools');
     if (orbit && isPlayer) {
@@ -260,24 +260,29 @@ export class ActorView {
     if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 18 : 8);
     if (cashStack && isPlayer) this.rebuildCashCarry(cashStack, carriedCash);
 
-    if (isPlayer) {
-      const turn = actor.facing - this.lastFacing;
-      this.lastFacing = actor.facing;
-      this.sway.vx += (-this.sway.x * 18 - this.sway.vx * 6 + turn * 8) * 0.016;
-      this.sway.vz += (-this.sway.z * 18 - this.sway.vz * 6 + (moving ? 0.4 : 0)) * 0.016;
-      this.sway.x += this.sway.vx;
-      this.sway.z += this.sway.vz;
-      if (stack) {
-        stack.rotation.z = this.sway.x;
-        stack.rotation.x = this.sway.z;
-      }
-      if (cashStack) {
-        cashStack.rotation.z = this.sway.x * 0.8;
-        cashStack.rotation.x = this.sway.z * 0.8;
-      }
-    } else if (stack) {
+    if (!isPlayer && stack) {
       stack.rotation.z = Math.sin(time * 6 + actor.x) * 0.08;
     }
+  }
+
+  playerRigGroup(): THREE.Group {
+    return this.playerRig;
+  }
+
+  private tintFeverTool(tool: THREE.Object3D, feverActive: boolean, time: number): void {
+    tool.traverse((obj) => {
+      if (!(obj instanceof THREE.Mesh)) return;
+      const mat = obj.material as THREE.MeshLambertMaterial;
+      if (!mat || !('emissive' in mat)) return;
+      if (!obj.userData.baseEmissive) obj.userData.baseEmissive = mat.emissive.clone();
+      if (feverActive) {
+        mat.emissive.setHex(0xf0c43a);
+        mat.emissiveIntensity = 0.55 + Math.sin(time * 9) * 0.2;
+      } else {
+        mat.emissive.copy(obj.userData.baseEmissive as THREE.Color);
+        mat.emissiveIntensity = 0;
+      }
+    });
   }
 
   private rebuildCarry(group: THREE.Group, carry: Actor['carry'], cap: number): void {

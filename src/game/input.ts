@@ -39,11 +39,18 @@ export class InputController {
   private bind(): void {
     const prevent = (e: Event) => e.preventDefault();
     document.addEventListener('gesturestart', prevent);
-    document.addEventListener('touchmove', prevent, { passive: false });
+    document.addEventListener(
+      'touchmove',
+      (e) => {
+        if (isUiTarget(e.target)) return;
+        e.preventDefault();
+      },
+      { passive: false },
+    );
     document.addEventListener(
       'touchstart',
       (e) => {
-        if ((e.target as HTMLElement).closest('button, .modal-card')) return;
+        if (isUiTarget(e.target)) return;
         if (e.touches.length > 1) e.preventDefault();
       },
       { passive: false },
@@ -105,4 +112,8 @@ export class InputController {
   private placeKnob(): void {
     this.knobEl.style.transform = `translate(${this.knob.x}px, ${this.knob.y}px)`;
   }
+}
+
+function isUiTarget(target: EventTarget | null): boolean {
+  return target instanceof HTMLElement && Boolean(target.closest('button, .modal, .modal-card, .hud-actions, a, input'));
 }

@@ -52,7 +52,15 @@
         </div>
       </header>
 
-      <div id="goal-banner">Seuraava tavoite: Kerää vehnää</div>
+      <div id="goal-banner">
+        <div id="goal-copy">Uusi pelto · 0 % (puuttuu 0 €)</div>
+        <div class="goal-track"><div id="goal-fill"></div></div>
+      </div>
+
+      <div id="combo-hud" hidden>
+        <span id="combo-label">Niittokombo 3</span>
+        <div class="combo-track"><div id="combo-fill"></div></div>
+      </div>
 
       <div id="rush-banner" hidden>
         <strong id="rush-text">Kiiretilaus!</strong>
@@ -101,6 +109,16 @@
           <h2 id="off-title">Poissaolon tuotto</h2>
           <p id="offline-text"></p>
           <button type="button" class="close-btn" data-close="modal-offline">Kerää</button>
+        </div>
+      </div>
+
+      <div id="modal-return" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="return-title">
+          <h2 id="return-title">Tervetuloa takaisin!</h2>
+          <p class="return-kicker">Mitä tilalla tapahtui</p>
+          <p id="return-time"></p>
+          <p id="return-body"></p>
+          <button type="button" id="btn-return-collect" class="collect-btn">Kerää rahat!</button>
         </div>
       </div>
     </div>

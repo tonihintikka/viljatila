@@ -3,11 +3,13 @@ import type { GameUI } from './ui';
 import type {
   Actor,
   Buyer,
+  CameraFocus,
   DutyMarker,
   ExportState,
   Field,
   Floater,
   FlyFx,
+  HarvestPopFx,
   Licenses,
   Machine,
   MarketGood,
@@ -20,6 +22,7 @@ import type {
   UnlockPad,
   Worker,
 } from './types';
+import type { ComboFeverState } from './systems/comboFever';
 
 export interface GameState {
   save: SaveData;
@@ -34,6 +37,10 @@ export interface GameState {
   floaters: Floater[];
   flies: FlyFx[];
   pops: PopFx[];
+  harvestPops: HarvestPopFx[];
+  combo: ComboFeverState;
+  cameraFocus: CameraFocus | null;
+  sparkleCash: number;
   mill: Processor;
   bakery: Processor;
   oilPress: Processor;

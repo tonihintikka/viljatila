@@ -69,4 +69,6 @@ export function updateFx(state: GameState, dt: number): void {
   state.flies = state.flies.filter((fly) => fly.t < fly.dur);
   for (const pop of state.pops) pop.t += dt;
   state.pops = state.pops.filter((pop) => pop.t < 0.8);
+  for (const pop of state.harvestPops) pop.t += dt;
+  state.harvestPops = state.harvestPops.filter((pop) => pop.t < pop.dur);
 }

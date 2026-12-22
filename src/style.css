@@ -31,6 +31,23 @@ body {
   -webkit-touch-callout: none;
 }
 
+button,
+.modal,
+.modal-card,
+.hud-actions,
+.buy-btn,
+.close-btn,
+.collect-btn,
+.danger-btn,
+.icon-btn,
+.text-btn {
+  touch-action: manipulation;
+}
+
+.modal-card {
+  touch-action: pan-y;
+}
+
 #app {
   position: fixed;
   inset: 0;
@@ -137,19 +154,87 @@ body {
   background: var(--panel);
   border: 1px solid rgba(255, 246, 220, 0.18);
   border-radius: 12px;
-  padding: 6px 10px;
+  padding: 6px 10px 8px;
   font-size: 12px;
   font-weight: 700;
+}
+
+#goal-copy {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  margin-bottom: 5px;
+}
+
+.goal-track,
+.combo-track {
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 246, 220, 0.16);
+  overflow: hidden;
+}
+
+#goal-fill,
+#combo-fill {
+  height: 100%;
+  width: 0%;
+  background: #f0c43a;
+  transition: width 0.25s ease;
+}
+
+#goal-banner.near-ready {
+  border-color: rgba(240, 196, 58, 0.7);
+  box-shadow: 0 0 12px rgba(240, 196, 58, 0.28);
+  animation: goal-pulse 1.2s ease-in-out infinite;
+}
+
+#goal-banner.ready {
+  border-color: rgba(157, 255, 176, 0.75);
+}
+
+#goal-banner.ready #goal-fill {
+  background: #9dffb0;
+}
+
+@keyframes goal-pulse {
+  0%,
+  100% { box-shadow: 0 0 8px rgba(240, 196, 58, 0.18); }
+  50% { box-shadow: 0 0 16px rgba(240, 196, 58, 0.42); }
+}
+
+#combo-hud {
+  position: absolute;
+  right: 12px;
+  left: auto;
+  top: calc(136px + var(--safe-top));
+  z-index: 5;
+  pointer-events: none;
+  min-width: 132px;
+  max-width: 210px;
+  background: var(--panel);
+  border: 1px solid rgba(255, 246, 220, 0.18);
+  border-radius: 999px;
+  padding: 5px 10px 7px;
+  font-size: 11px;
+  font-weight: 800;
+}
+
+#combo-hud.fever {
+  border-color: rgba(240, 196, 58, 0.8);
+  color: #ffe08a;
+}
+
+#combo-label {
+  display: block;
+  margin-bottom: 4px;
+  white-space: nowrap;
 }
 
 #rush-banner {
   position: absolute;
   left: 12px;
   right: 12px;
-  top: calc(124px + var(--safe-top));
+  top: calc(168px + var(--safe-top));
   z-index: 5;
   pointer-events: none;
   background: var(--panel);
@@ -352,6 +437,25 @@ body {
   height: 42px;
   background: #e4d7b0;
   color: var(--ink);
+}
+
+.collect-btn {
+  margin-top: 8px;
+  width: 100%;
+  height: 44px;
+  border: 0;
+  border-radius: 12px;
+  background: #3d7a32;
+  color: white;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.return-kicker {
+  margin: 0 0 8px;
+  font-weight: 800;
+  color: #3d7a32;
 }
 
 .danger-btn {
