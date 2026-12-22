@@ -21,155 +21,244 @@
     <div id="app">
       <canvas id="game" aria-label="Viljatila-pelikenttä"></canvas>
 
-      <header id="hud">
-        <div class="hud-row">
-          <div class="chip" id="chip-coins" title="Talletetut rahat">
-            <span class="chip-ico">€</span>
-            <span id="hud-coins">0</span>
+      <div id="play-overlay">
+        <header id="hud">
+          <div class="hud-row hud-status">
+            <div class="chip" id="chip-coins" title="Talletettu saldo">
+              <span class="chip-ico" data-ico="bank"></span>
+              <span class="chip-text"><span class="chip-kicker">Tili</span><span id="hud-coins">0</span> €</span>
+            </div>
+            <div class="chip" id="chip-carry" title="Repun täyttöaste">
+              <span class="chip-ico" data-ico="pack"></span>
+              <span class="chip-text"><span class="chip-kicker">Reppu</span><span id="hud-carry">0/8</span></span>
+            </div>
+            <div class="chip" id="chip-carried" title="Mukana kulkeva käteinen" hidden>
+              <span class="chip-ico" data-ico="cash"></span>
+              <span class="chip-text"><span class="chip-kicker">Käteinen</span><span id="hud-carried">0</span> €</span>
+            </div>
+            <button type="button" class="chip chip-btn farm-menu-btn" id="btn-farm-menu" aria-label="Tilavalikko">
+              <span class="chip-ico" data-ico="farm"></span>
+              <span class="chip-text"><span class="chip-kicker">Tila</span><span id="hud-level">Kultapelto</span></span>
+              <span id="farm-menu-badge" hidden></span>
+            </button>
           </div>
-          <div class="chip" id="chip-carried" title="Kannossa olevat rahat">
-            <span class="chip-ico">💵</span>
-            <span id="hud-carried">0</span>
-          </div>
-          <div class="chip" id="chip-carry" title="Kannossa">
-            <span class="chip-ico">🌾</span>
-            <span id="hud-carry">0/8</span>
-          </div>
-          <div class="chip" id="chip-level" title="Tilan nimi">
-            <span class="chip-ico">⌂</span>
-            <span id="hud-level">Kultapelto</span>
-          </div>
-          <button type="button" class="chip chip-btn" id="chip-stars" title="Tila-tähdet">
-            <span class="chip-ico">★</span>
-            <span id="hud-stars">0</span>
-          </button>
-        </div>
-        <div class="hud-row hud-actions">
-          <button type="button" id="btn-mute" class="icon-btn" aria-label="Mykistä äänet">Ääni</button>
-          <button type="button" id="btn-upgrades" class="text-btn">Päivitykset</button>
-          <button type="button" id="btn-licenses" class="text-btn">Liike</button>
-          <button type="button" id="btn-contracts" class="text-btn contracts-btn" aria-expanded="false" aria-label="Sopimukset">
-            Sopimukset
-            <span id="contracts-badge" hidden>1</span>
-          </button>
-          <button type="button" id="btn-book" class="text-btn book-btn" aria-label="Tilan saavutuskirja">
-            Kirja
-            <span id="book-badge" hidden></span>
-          </button>
-          <button type="button" id="btn-settings" class="icon-btn" aria-label="Asetukset">⚙</button>
-        </div>
-      </header>
+        </header>
 
-      <div id="goal-banner">
-        <div id="goal-copy">Uusi pelto · 0 % (puuttuu 0 €)</div>
-        <div class="goal-track"><div id="goal-fill"></div></div>
-        <div id="book-bonus-hud">Kirjabonus: +0 %</div>
-      </div>
+        <div id="goal-banner">
+          <div id="goal-copy">Niitä kypsä vilja</div>
+          <div class="goal-track"><div id="goal-fill"></div></div>
+        </div>
 
-      <div id="event-stack">
-        <div class="event-row">
-          <div id="weather-pill" hidden>Auringonpaiste</div>
-          <div id="combo-hud" hidden>
-            <span id="combo-label">Niittokombo 3</span>
-            <div class="combo-track"><div id="combo-fill"></div></div>
+        <div id="event-stack">
+          <div id="deadline-stack">
+            <div id="rush-banner" hidden>
+              <strong id="rush-text">Kiiretilaus</strong>
+              <span id="rush-remain" class="deadline-remain"></span>
+              <div class="rush-track"><div id="rush-fill"></div></div>
+            </div>
+            <div id="vip-banner" hidden>
+              <strong id="vip-text">VIP-toimitus</strong>
+              <span id="vip-remain" class="deadline-remain"></span>
+              <div class="rush-track"><div id="vip-fill"></div></div>
+            </div>
           </div>
-        </div>
-        <div id="boost-chip" hidden>Vauhti +35 %</div>
-        <div id="rush-banner" hidden>
-          <strong id="rush-text">Kiiretilaus!</strong>
-          <div class="rush-track"><div id="rush-fill"></div></div>
-        </div>
-        <div id="vip-banner" hidden>
-          <strong id="vip-text">VIP-auto</strong>
-          <div class="rush-track"><div id="vip-fill"></div></div>
+          <div id="status-strip" hidden>
+            <div id="weather-pill" hidden></div>
+            <div id="boost-chip" hidden></div>
+            <div id="combo-hud" hidden>
+              <span id="combo-label">Niittokombo</span>
+              <div class="combo-track"><div id="combo-fill"></div></div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="contracts-panel" class="contracts-panel" hidden>
-        <div id="contracts-list"></div>
+      <div id="thumb-bar">
+        <button type="button" id="btn-upgrades" class="thumb-btn">
+          <span class="btn-ico" data-ico="upgrade"></span>
+          <span>Päivitykset</span>
+        </button>
+        <div class="thumb-gap" aria-hidden="true"></div>
+        <button type="button" id="btn-contracts" class="thumb-btn contracts-btn" aria-expanded="false" aria-label="Sopimukset">
+          <span class="btn-ico" data-ico="contract"></span>
+          <span>Sopimukset</span>
+          <span id="contracts-badge" hidden>1</span>
+        </button>
       </div>
 
       <div id="game-toast" hidden></div>
 
-      <p id="hint">Kerää sato · Myy torilla · Hae kassa · Vie tilitoimistoon · Avaa uusia peltoja</p>
+      <p id="hint">Kerää sato · Myy torilla · Hae kassa · Vie tilitoimistoon</p>
 
       <div id="joystick" hidden>
         <div class="joy-base"></div>
         <div class="joy-knob"></div>
       </div>
 
+      <div id="modal-farm" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="farm-title">
+          <div class="sheet-head">
+            <h2 id="farm-title">Tilavalikko</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-farm" aria-label="Sulje tilavalikko">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <p id="book-bonus-hud">Kirjabonus: +0 %</p>
+            <p id="farm-stars-line">Tila-tähdet: 0</p>
+            <button type="button" class="menu-row" id="btn-licenses">
+              <span class="btn-ico" data-ico="license"></span>
+              <span>Liiketoimintalisenssit</span>
+            </button>
+            <button type="button" class="menu-row book-btn" id="btn-book" aria-label="Tilan saavutuskirja">
+              <span class="btn-ico" data-ico="book"></span>
+              <span>Saavutuskirja</span>
+              <span id="book-badge" hidden></span>
+            </button>
+            <button type="button" class="menu-row" id="chip-stars">
+              <span class="btn-ico" data-ico="star"></span>
+              <span>Tila-tähdet ja uusi tila</span>
+              <span id="hud-stars">0</span>
+            </button>
+            <button type="button" class="menu-row" id="btn-settings">
+              <span class="btn-ico" data-ico="settings"></span>
+              <span>Asetukset</span>
+            </button>
+            <button type="button" class="menu-row" id="btn-mute" aria-label="Mykistä äänet">
+              <span class="btn-ico" data-ico="mute"></span>
+              <span id="mute-label">Äänet päällä</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
       <div id="modal-upgrades" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="upg-title">
-          <h2 id="upg-title">Työkalupaja / Varusteet</h2>
-          <div id="upgrade-list"></div>
-          <button type="button" class="close-btn" data-close="modal-upgrades">Sulje</button>
+          <div class="sheet-head">
+            <h2 id="upg-title">Päivitykset</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-upgrades" aria-label="Sulje päivitykset">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <div id="upgrade-list"></div>
+          </div>
         </div>
       </div>
 
       <div id="modal-licenses" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="lic-title">
-          <h2 id="lic-title">Liiketoimintalisenssit</h2>
-          <div id="license-list"></div>
-          <button type="button" class="close-btn" data-close="modal-licenses">Sulje</button>
+          <div class="sheet-head">
+            <h2 id="lic-title">Liiketoimintalisenssit</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-licenses" aria-label="Sulje lisenssit">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <div id="license-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <div id="modal-contracts" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="con-title">
+          <div class="sheet-head">
+            <h2 id="con-title">Sopimukset</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-contracts" aria-label="Sulje sopimukset">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <div id="contracts-list"></div>
+          </div>
         </div>
       </div>
 
       <div id="modal-settings" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="set-title">
-          <h2 id="set-title">Asetukset</h2>
-          <p>Viljatila tallentaa edistymisen automaattisesti tähän laitteeseen.</p>
-          <button type="button" id="btn-reset" class="danger-btn">Nollaa tallennus</button>
-          <p id="reset-confirm" hidden>
-            Haluatko varmasti nollata tilan? Tätä ei voi perua.
-            <button type="button" id="btn-reset-yes" class="danger-btn">Kyllä, nollaa</button>
-            <button type="button" id="btn-reset-no" class="close-btn">Peruuta</button>
-          </p>
-          <button type="button" class="close-btn" data-close="modal-settings">Sulje</button>
+          <div class="sheet-head">
+            <h2 id="set-title">Asetukset</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-settings" aria-label="Sulje asetukset">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <p>Viljatila tallentaa edistymisen automaattisesti tähän laitteeseen.</p>
+            <button type="button" id="btn-reset" class="danger-btn">Nollaa tallennus</button>
+            <p id="reset-confirm" hidden>
+              Haluatko varmasti nollata tilan? Tätä ei voi perua.
+              <button type="button" id="btn-reset-yes" class="danger-btn">Kyllä, nollaa</button>
+              <button type="button" id="btn-reset-no" class="close-btn">Peruuta</button>
+            </p>
+          </div>
         </div>
       </div>
 
       <div id="modal-offline" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="off-title">
-          <h2 id="off-title">Poissaolon tuotto</h2>
-          <p id="offline-text"></p>
-          <button type="button" class="close-btn" data-close="modal-offline">Kerää</button>
+          <div class="sheet-head">
+            <h2 id="off-title">Poissaolon tuotto</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-offline" aria-label="Sulje">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <p id="offline-text"></p>
+            <button type="button" class="collect-btn" data-close="modal-offline">Kerää</button>
+          </div>
         </div>
       </div>
 
       <div id="modal-book" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="book-title">
-          <h2 id="book-title">Tilan saavutuskirja</h2>
-          <p id="book-bonus">Kirjabonus: +0 %</p>
-          <div id="book-list"></div>
-          <button type="button" class="close-btn" data-close="modal-book">Sulje</button>
+          <div class="sheet-head">
+            <h2 id="book-title">Tilan saavutuskirja</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-book" aria-label="Sulje kirja">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <p id="book-bonus">Kirjabonus: +0 %</p>
+            <div id="book-list"></div>
+          </div>
         </div>
       </div>
 
       <div id="modal-prestige" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="prestige-title">
-          <h2 id="prestige-title">Tilitoimisto · Uusi tila</h2>
-          <p id="prestige-estate">Kultapelto</p>
-          <p id="prestige-stars">Tila-tähdet: 0</p>
-          <p id="prestige-keep"></p>
-          <p id="prestige-reset"></p>
-          <p id="prestige-locked"></p>
-          <button type="button" id="btn-prestige-start" class="collect-btn">Uusi tila</button>
-          <div id="prestige-confirm" hidden>
-            <p>Haluatko aloittaa uuden tilan? Rahat, tontit, rakennukset ja työntekijät nollataan. Kirja, tähdet ja ketjukerroin säilyvät.</p>
-            <button type="button" id="btn-prestige-yes" class="collect-btn">Kyllä, uusi tila</button>
-            <button type="button" id="btn-prestige-no" class="close-btn">Peruuta</button>
+          <div class="sheet-head">
+            <h2 id="prestige-title">Tilitoimisto · Uusi tila</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-prestige" aria-label="Sulje">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
           </div>
-          <button type="button" class="close-btn" data-close="modal-prestige">Sulje</button>
+          <div class="sheet-body">
+            <p id="prestige-estate">Kultapelto</p>
+            <p id="prestige-stars">Tila-tähdet: 0</p>
+            <p id="prestige-keep"></p>
+            <p id="prestige-reset"></p>
+            <p id="prestige-locked"></p>
+            <button type="button" id="btn-prestige-start" class="collect-btn">Uusi tila</button>
+            <div id="prestige-confirm" hidden>
+              <p>Haluatko aloittaa uuden tilan? Rahat, tontit, rakennukset ja työntekijät nollataan. Kirja, tähdet ja ketjukerroin säilyvät.</p>
+              <button type="button" id="btn-prestige-yes" class="collect-btn">Kyllä, uusi tila</button>
+              <button type="button" id="btn-prestige-no" class="close-btn">Peruuta</button>
+            </div>
+          </div>
         </div>
       </div>
 
       <div id="modal-return" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="return-title">
-          <h2 id="return-title">Tervetuloa takaisin!</h2>
-          <p class="return-kicker">Mitä tilalla tapahtui</p>
-          <p id="return-time"></p>
-          <p id="return-body"></p>
-          <button type="button" id="btn-return-collect" class="collect-btn">Kerää rahat!</button>
+          <div class="sheet-head">
+            <h2 id="return-title">Tervetuloa takaisin!</h2>
+          </div>
+          <div class="sheet-body">
+            <p class="return-kicker">Mitä tilalla tapahtui</p>
+            <p id="return-time"></p>
+            <p id="return-body"></p>
+            <button type="button" id="btn-return-collect" class="collect-btn">Kerää rahat!</button>
+          </div>
         </div>
       </div>
     </div>

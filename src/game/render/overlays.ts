@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { wx, wz } from '../config';
 import { makeUnlockPad, updateLabelSprite } from '../models';
 import { currentPadCost, padGateMet, padLockLabel, padShown } from '../systems/progression';
+import { placeEdgeArrow } from './playfield';
 import type { SceneRig } from './scene';
 import type { RenderState } from './types';
 
@@ -80,20 +81,13 @@ export class OverlayView {
       return;
     }
     const p = sceneRig.worldToScreen(goal.x, goal.y);
-    const margin = 36;
-    if (p.x > margin && p.x < state.canvasW - margin && p.y > 90 && p.y < state.canvasH - margin) {
+    const placed = placeEdgeArrow(p.x, p.y, state.canvasW, state.canvasH);
+    if (placed.onScreen) {
       this.arrowEl.hidden = true;
       return;
     }
-    const cx = state.canvasW / 2;
-    const cy = state.canvasH / 2;
-    const ang = Math.atan2(p.y - cy, p.x - cx);
-    const rx = state.canvasW / 2 - 28;
-    const ry = state.canvasH / 2 - 70;
-    const x = cx + Math.cos(ang) * rx * 0.92;
-    const y = cy + Math.sin(ang) * ry * 0.86;
     this.arrowEl.hidden = false;
-    this.arrowEl.style.transform = `translate(${x}px, ${y}px) rotate(${ang}rad)`;
+    this.arrowEl.style.transform = `translate(${placed.x}px, ${placed.y}px) rotate(${placed.ang}rad)`;
   }
 
   updateGoal(state: RenderState): void {

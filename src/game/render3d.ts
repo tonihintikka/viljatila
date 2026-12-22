@@ -55,6 +55,10 @@ export class GameRenderer {
     this.sceneRig.resize();
   }
 
+  setCameraPreset(preset: 'follow' | 'field' | 'stall'): void {
+    this.sceneRig.cameraPreset = preset;
+  }
+
   render(state: RenderState): void {
     const t0 = performance.now();
     if (state.estateTheme !== this.estateTheme) {
@@ -67,6 +71,7 @@ export class GameRenderer {
     this.overlays.sync(state, this.sceneRig.scene);
     this.duties.sync(state, this.sceneRig.scene);
     this.sceneRig.updateCamera(state);
+    this.world.updateLodLabels(state, this.sceneRig);
     this.actors.updateCharacters(state);
     this.buyers.update(state);
     this.crops.updateCrops(state, this.world, this.sceneRig.quality.cropStride);

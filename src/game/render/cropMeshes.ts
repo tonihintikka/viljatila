@@ -191,7 +191,65 @@ export function sproutGeometry(): THREE.BufferGeometry {
   return merge([stem, leaf]);
 }
 
+let STUBBLE: THREE.BufferGeometry | null = null;
+
+export function stubbleGeometry(): THREE.BufferGeometry {
+  if (STUBBLE) return STUBBLE;
+  const cut = paint(new THREE.CylinderGeometry(0.03, 0.038, 0.16, 5), 0xc4a05a);
+  cut.translate(0, 0.08, 0);
+  const nick = paint(new THREE.CylinderGeometry(0.018, 0.022, 0.07, 4), 0xd8bc72);
+  nick.translate(0.05, 0.05, 0.02);
+  STUBBLE = merge([cut, nick]);
+  return STUBBLE;
+}
+
+function growingWheat(): THREE.BufferGeometry {
+  const stem = paint(new THREE.CylinderGeometry(0.022, 0.034, 0.52, 5), 0x5f9a38);
+  stem.translate(0, 0.26, 0);
+  const leaf = paint(new THREE.SphereGeometry(0.08, 5, 4), 0x6aaa40);
+  leaf.scale(1.3, 0.35, 0.55);
+  leaf.translate(0.06, 0.34, 0);
+  const bud = paint(new THREE.SphereGeometry(0.05, 5, 4), 0x8fbf4a);
+  bud.scale(0.7, 1.1, 0.7);
+  bud.translate(0, 0.54, 0);
+  return merge([stem, leaf, bud]);
+}
+
+function growingFor(crop: CropId): THREE.BufferGeometry {
+  if (crop === 'mansikka') {
+    const bush = paint(new THREE.SphereGeometry(0.16, 6, 5), 0x3f8a32);
+    bush.scale(1.3, 0.45, 1.15);
+    bush.translate(0, 0.12, 0);
+    return merge([bush]);
+  }
+  if (crop === 'auringonkukka') {
+    const stem = paint(new THREE.CylinderGeometry(0.035, 0.05, 0.62, 5), 0x3f7d2c);
+    stem.translate(0, 0.31, 0);
+    const bud = paint(new THREE.SphereGeometry(0.08, 5, 4), 0x6a9a32);
+    bud.translate(0, 0.66, 0);
+    return merge([stem, bud]);
+  }
+  if (crop === 'maissi') {
+    const stem = paint(new THREE.CylinderGeometry(0.035, 0.048, 0.7, 5), 0x4f8f32);
+    stem.translate(0, 0.35, 0);
+    const leaf = paint(new THREE.ConeGeometry(0.07, 0.28, 4), 0x3f7d2c);
+    leaf.rotateZ(1.1);
+    leaf.translate(-0.12, 0.38, 0);
+    return merge([stem, leaf]);
+  }
+  return growingWheat();
+}
+
 const CACHE = new Map<CropId, THREE.BufferGeometry>();
+const GROWING = new Map<CropId, THREE.BufferGeometry>();
+
+export function growingGeometryFor(crop: CropId): THREE.BufferGeometry {
+  const hit = GROWING.get(crop);
+  if (hit) return hit;
+  const geo = growingFor(crop);
+  GROWING.set(crop, geo);
+  return geo;
+}
 
 export function cropGeometryFor(crop: CropId): THREE.BufferGeometry {
   const hit = CACHE.get(crop);

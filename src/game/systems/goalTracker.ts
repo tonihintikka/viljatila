@@ -1,4 +1,4 @@
-import { CASH_PAD, LICENSE_INFO, LICENSE_ORDER, UPGRADE_INFO, licenseCost, upgradeCost } from '../config';
+import { CASH_PAD, LICENSE_INFO, LICENSE_ORDER, MARKET_STALL, SELL_ZONE, UPGRADE_INFO, licenseCost, upgradeCost } from '../config';
 import type { GameState } from '../state';
 import type { NextGoal, UnlockPad, UpgradeId } from '../types';
 import { currentPadCost, nextPad, padActive } from './progression';
@@ -14,7 +14,7 @@ export interface GoalProgress {
   x: number;
   y: number;
   padId: string | null;
-  kind: 'cash' | 'office' | 'pad' | 'upgrade' | 'license' | 'other';
+  kind: 'cash' | 'office' | 'pad' | 'upgrade' | 'license' | 'other' | 'harvest' | 'sell';
 }
 
 export function trackGoal(state: GameState): GoalProgress {
@@ -22,7 +22,7 @@ export function trackGoal(state: GameState): GoalProgress {
     const missing = Math.floor(state.cashPile);
     return {
       name: 'Raha-alue',
-      label: `Raha-alue · ${missing} € odottaa`,
+      label: `Hae rahat · ${missing} €`,
       percent: 100,
       missing: 0,
       ready: true,
@@ -36,7 +36,7 @@ export function trackGoal(state: GameState): GoalProgress {
   if (state.carriedCash > 0) {
     return {
       name: 'Tilitoimisto',
-      label: `Tilitoimisto · vie ${Math.floor(state.carriedCash)} €`,
+      label: `Vie rahat tilitoimistoon · ${Math.floor(state.carriedCash)} €`,
       percent: 100,
       missing: 0,
       ready: true,
@@ -45,6 +45,50 @@ export function trackGoal(state: GameState): GoalProgress {
       y: 420,
       padId: null,
       kind: 'office',
+    };
+  }
+  if (state.player.carry.length > 0) {
+    const fill = Math.round((state.player.carry.length / Math.max(1, state.player.capacity)) * 100);
+    return {
+      name: 'Myyntikoju',
+      label: state.player.carry.length >= state.player.capacity ? 'Vie sato myyntikojulle · reppu täynnä' : 'Vie sato myyntikojulle',
+      percent: fill,
+      missing: 0,
+      ready: state.player.carry.length >= state.player.capacity,
+      nearReady: fill >= 80,
+      x: SELL_ZONE.x + SELL_ZONE.w / 2,
+      y: SELL_ZONE.y + SELL_ZONE.h / 2,
+      padId: null,
+      kind: 'sell',
+    };
+  }
+  const ripe = nearestRipeField(state);
+  if (ripe) {
+    return {
+      name: 'Pelto',
+      label: 'Niitä kypsä vilja',
+      percent: Math.round((state.player.carry.length / Math.max(1, state.player.capacity)) * 100),
+      missing: 0,
+      ready: false,
+      nearReady: false,
+      x: ripe.x,
+      y: ripe.y,
+      padId: null,
+      kind: 'harvest',
+    };
+  }
+  if (state.marketStock.length > 0) {
+    return {
+      name: 'Myyntikoju',
+      label: 'Odota ostajia kojulla',
+      percent: Math.min(100, Math.round((state.marketStock.length / 12) * 100)),
+      missing: 0,
+      ready: false,
+      nearReady: false,
+      x: MARKET_STALL.x,
+      y: MARKET_STALL.y,
+      padId: null,
+      kind: 'sell',
     };
   }
   const pad = closestUnlockPad(state) ?? nextPad(state);
@@ -59,7 +103,7 @@ export function trackGoal(state: GameState): GoalProgress {
     const percent = Math.max(0, Math.min(100, Math.round((cash / Math.max(1, cost)) * 100)));
     return {
       name: UPGRADE_INFO[id].name,
-      label: formatGoal(UPGRADE_INFO[id].name, percent, missing),
+      label: missing <= 0 ? `Osta päivitys · ${UPGRADE_INFO[id].name}` : formatGoal(UPGRADE_INFO[id].name, percent, missing),
       percent,
       missing,
       ready: missing <= 0,
@@ -127,6 +171,23 @@ export function ghostPad(state: GameState): UnlockPad | null {
   const goal = trackGoal(state);
   if (!goal.padId) return nextPad(state);
   return state.pads.find((pad) => pad.id === goal.padId) ?? nextPad(state);
+}
+
+function nearestRipeField(state: GameState): { x: number; y: number } | null {
+  let best: { x: number; y: number } | null = null;
+  let bestD = Infinity;
+  for (const field of state.fields) {
+    if (!field.unlocked) continue;
+    for (const stalk of field.stalks) {
+      if (stalk.growth < 1) continue;
+      const d = Math.hypot(stalk.x - state.player.x, stalk.y - state.player.y);
+      if (d < bestD) {
+        bestD = d;
+        best = { x: stalk.x, y: stalk.y };
+      }
+    }
+  }
+  return best;
 }
 
 function closestUnlockPad(state: GameState): UnlockPad | null {

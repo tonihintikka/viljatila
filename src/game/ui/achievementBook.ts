@@ -24,6 +24,7 @@ export class AchievementBookUi {
     this.badge = document.getElementById('book-badge')!;
     this.bonusEl = document.getElementById('book-bonus')!;
     this.listEl = document.getElementById('book-list')!;
+    this.badge.hidden = true;
   }
 
   bind(open: () => void): void {
