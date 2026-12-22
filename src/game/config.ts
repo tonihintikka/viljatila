@@ -121,13 +121,13 @@ export const ITEMS: Record<ItemId, ItemDef> = {
 
 export const TOOL_NAMES = [
   'Sirppi',
-  'Sirppi',
   'Pitkä viikate',
   'Kaksoisviikatteet',
   'Myrskyviikate',
   'Myrskyviikate',
   'Kultaviikate',
   'Kultaviikate',
+  'Tähtiviikate',
   'Tähtiviikate',
 ] as const;
 
@@ -201,12 +201,12 @@ export function toolNameFor(level: number): string {
   return TOOL_NAMES[idx];
 }
 
+export function displayUpgradeLevel(level: number): number {
+  return Math.max(0, Math.floor(level)) + 1;
+}
+
 export function nextToolName(level: number): string {
-  const current = toolNameFor(level);
-  for (let i = Math.floor(level) + 1; i < TOOL_NAMES.length; i++) {
-    if (TOOL_NAMES[i] !== current) return TOOL_NAMES[i];
-  }
-  return current;
+  return toolNameFor(Math.floor(level) + 1);
 }
 
 export function backpackNameFor(level: number): string {
@@ -248,10 +248,10 @@ export function backpackTier(level: number): number {
 
 export function toolTier(level: number): number {
   const n = Math.max(0, Math.floor(level));
-  if (n <= 1) return 0;
-  if (n === 2) return 1;
-  if (n === 3) return 2;
-  if (n <= 5) return 3;
+  if (n <= 0) return 0;
+  if (n === 1) return 1;
+  if (n === 2) return 2;
+  if (n <= 4) return 3;
   return 4;
 }
 

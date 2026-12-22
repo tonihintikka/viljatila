@@ -7,6 +7,7 @@ import {
   licenseCost,
   nextBackpackName,
   nextBootName,
+  displayUpgradeLevel,
   nextToolName,
   toolNameFor,
   upgradeCost,
@@ -50,7 +51,7 @@ export class GameUI {
     this.carriedEl.textContent = String(carried);
     this.carriedEl.parentElement?.classList.toggle('hot', carried > 0);
     this.carryEl.textContent = `${hud.carry}/${hud.capacity}`;
-    this.levelEl.textContent = `Taso ${hud.level}`;
+    this.levelEl.textContent = `Tila ${hud.level}`;
     this.starsEl.textContent = String(Math.max(0, Math.floor(hud.stars)));
     this.muteBtn.textContent = hud.muted ? 'Pois' : 'Ääni';
     this.rushEl.hidden = !hud.rushActive;
@@ -96,14 +97,16 @@ export class GameUI {
       const cost = upgradeCost(id, level);
       const row = document.createElement('div');
       row.className = 'upgrade-row';
+      const shown = displayUpgradeLevel(level);
+      const shownMax = info.max + 1;
       const detail =
         id === 'harvest'
-          ? `Taso ${level}/${info.max} · ${toolNameFor(level)}${maxed ? '' : ` → ${nextToolName(level)}`}`
+          ? `Taso ${shown}/${shownMax} · ${toolNameFor(level)}${maxed ? '' : ` → ${nextToolName(level)}`}`
           : id === 'capacity'
-            ? `Taso ${level}/${info.max} · ${backpackNameFor(level)}${maxed ? '' : ` → ${nextBackpackName(level)}`}`
+            ? `Taso ${shown}/${shownMax} · ${backpackNameFor(level)}${maxed ? '' : ` → ${nextBackpackName(level)}`}`
             : id === 'speed'
-              ? `Taso ${level}/${info.max} · ${bootNameFor(level)}${maxed ? '' : ` → ${nextBootName(level)}`}`
-              : `Taso ${level}/${info.max} ·${info.blurb}`;
+              ? `Taso ${shown}/${shownMax} · ${bootNameFor(level)}${maxed ? '' : ` → ${nextBootName(level)}`}`
+              : `Taso ${shown}/${shownMax} ·${info.blurb}`;
       row.innerHTML = `<div><strong>${info.name}</strong><span>${detail}</span></div>`;
       const btn = document.createElement('button');
       btn.className = 'buy-btn';

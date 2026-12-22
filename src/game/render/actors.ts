@@ -238,17 +238,17 @@ export class ActorView {
     if (leftArm) leftArm.rotation.x = -swing * 0.8;
     if (rightArm) rightArm.rotation.x = actor.swing > 0 ? -1.4 + actor.swing * 1.6 : swing * 0.8;
     if (tool) {
-      const sweeping = harvestLevel >= 2 ? 1.35 : 1;
+      const sweeping = harvestLevel >= 1 ? 1.35 : 1;
       tool.rotation.x = actor.swing > 0 ? -1.1 * sweeping + (1 - actor.swing) * 1.8 : 0.15;
-      tool.rotation.z = actor.swing > 0 && harvestLevel >= 2 ? Math.sin((1 - actor.swing) * Math.PI) * 0.8 : 0;
+      tool.rotation.z = actor.swing > 0 && harvestLevel >= 1 ? Math.sin((1 - actor.swing) * Math.PI) * 0.8 : 0;
       if (isPlayer) this.tintFeverTool(tool, feverActive, time);
     }
     const orbit = rig.getObjectByName('orbitTools');
     if (orbit && isPlayer) {
-      const spinning = harvestLevel >= 3;
+      const spinning = harvestLevel >= 2;
       orbit.visible = spinning;
       if (spinning) {
-        const speed = harvestLevel >= 6 ? 12 : harvestLevel >= 4 ? 10 : 6.5;
+        const speed = harvestLevel >= 5 ? 12 : harvestLevel >= 3 ? 10 : 6.5;
         orbit.rotation.y = time * speed;
         const trail = orbit.getObjectByName('slashTrail');
         if (trail) trail.visible = actor.swing > 0 || actor.harvestCd > 0;
