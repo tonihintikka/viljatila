@@ -1,19 +1,43 @@
-export type ItemId = 'vehna' | 'ohra' | 'maissi' | 'auringonkukka' | 'jauho' | 'leipa';
+export type ItemId =
+  | 'vehna'
+  | 'ohra'
+  | 'maissi'
+  | 'auringonkukka'
+  | 'rypsi'
+  | 'mansikka'
+  | 'jauho'
+  | 'leipa'
+  | 'oljy'
+  | 'tilajuoma';
 
-export type CropId = 'vehna' | 'ohra' | 'maissi' | 'auringonkukka';
+export type CropId = 'vehna' | 'ohra' | 'maissi' | 'auringonkukka' | 'rypsi' | 'mansikka';
 
 export type UpgradeId = 'capacity' | 'speed' | 'harvest' | 'workerSpeed';
 
+export type LicenseId = 'lahiruoka' | 'luomu' | 'vienti' | 'jakelu' | 'imperiumi';
+
+export type BuildingId = 'mill' | 'bakery' | 'oilpress' | 'brewery' | 'shop' | 'export';
+
 export type PadKind =
   | 'field'
+  | 'land'
   | 'mill'
   | 'bakery'
+  | 'oilpress'
+  | 'brewery'
+  | 'shop'
+  | 'export'
   | 'renki'
   | 'kuljettaja'
+  | 'mekaanikko'
+  | 'myyja'
   | 'traktori'
   | 'puimuri'
+  | 'kuljetusauto'
+  | 'kylvokone'
   | 'silo'
-  | 'upgrade';
+  | 'upgrade'
+  | 'machineUpgrade';
 
 export interface Vec2 {
   x: number;
@@ -34,6 +58,9 @@ export interface CropDef {
   growSeconds: number;
   stem: string;
   head: string;
+  soil: number;
+  spacingX: number;
+  spacingY: number;
 }
 
 export interface ItemDef {
@@ -41,6 +68,7 @@ export interface ItemDef {
   name: string;
   value: number;
   color: string;
+  artisan?: boolean;
 }
 
 export interface Stalk {
@@ -73,6 +101,8 @@ export interface UnlockPad {
   requires: string[];
   fieldId?: string;
   minHarvest?: number;
+  buildingId?: BuildingId;
+  machineKind?: Machine['kind'];
 }
 
 export interface Actor {
@@ -85,9 +115,11 @@ export interface Actor {
   harvestCd: number;
 }
 
+export type WorkerKind = 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja';
+
 export interface Worker extends Actor {
   id: number;
-  kind: 'renki' | 'kuljettaja';
+  kind: WorkerKind;
   tx: number;
   ty: number;
   wait: number;
@@ -96,8 +128,10 @@ export interface Worker extends Actor {
   boost: number;
 }
 
+export type MachineKind = 'traktori' | 'puimuri' | 'kuljetusauto' | 'kylvokone';
+
 export interface Machine {
-  kind: 'traktori' | 'puimuri';
+  kind: MachineKind;
   x: number;
   y: number;
   angle: number;
@@ -106,6 +140,7 @@ export interface Machine {
   needService: boolean;
   serviceProgress: number;
   workTime: number;
+  level: number;
 }
 
 export interface Particle {
@@ -134,6 +169,27 @@ export interface Processor {
   input: number;
   output: number;
   timer: number;
+  level: number;
+}
+
+export interface ShopState {
+  unlocked: boolean;
+  stock: Partial<Record<ItemId, number>>;
+  level: number;
+}
+
+export interface ExportNeed {
+  item: ItemId;
+  needed: number;
+  delivered: number;
+}
+
+export interface ExportState {
+  unlocked: boolean;
+  level: number;
+  needs: ExportNeed[];
+  cooldown: number;
+  ready: boolean;
 }
 
 export interface Upgrades {
@@ -165,7 +221,7 @@ export interface PopFx {
   t: number;
 }
 
-export type BuyerKind = 'asiakas' | 'pakettiauto' | 'kuormaauto';
+export type BuyerKind = 'asiakas' | 'pakettiauto' | 'kuormaauto' | 'vientirekka';
 export type BuyerPhase = 'arrive' | 'buy' | 'depart';
 
 export interface Buyer {
@@ -180,6 +236,8 @@ export interface Buyer {
   carrying: boolean;
   fromLeft: boolean;
   rush?: boolean;
+  shop?: boolean;
+  exportJob?: boolean;
 }
 
 export interface MarketGood {
@@ -199,7 +257,7 @@ export interface RushOrder {
   y: number;
 }
 
-export type DutyKind = 'tired' | 'service' | 'rush' | 'cash' | 'office';
+export type DutyKind = 'tired' | 'service' | 'rush' | 'cash' | 'office' | 'export';
 
 export interface DutyMarker {
   id: string;
@@ -209,6 +267,14 @@ export interface DutyMarker {
   icon: string;
   label: string;
   progress?: number;
+}
+
+export interface Licenses {
+  lahiruoka: number;
+  luomu: number;
+  vienti: number;
+  jakelu: number;
+  imperiumi: number;
 }
 
 export interface SaveData {
@@ -221,6 +287,12 @@ export interface SaveData {
   fields: Record<string, number[]>;
   mill: Processor;
   bakery: Processor;
+  oilPress: Processor;
+  brewery: Processor;
+  shop: ShopState;
+  exportDock: ExportState;
+  licenses: Licenses;
+  stars: number;
   muted: boolean;
   lastSave: number;
   player: Vec2;
@@ -235,8 +307,16 @@ export interface HudSnapshot {
   carry: number;
   capacity: number;
   level: number;
+  stars: number;
   muted: boolean;
   rushLabel: string;
   rushProgress: number;
   rushActive: boolean;
+  goalLabel: string;
+}
+
+export interface NextGoal {
+  label: string;
+  x: number;
+  y: number;
 }

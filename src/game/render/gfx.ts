@@ -37,8 +37,10 @@ export function makeStationLabel(text: string): THREE.Sprite {
   return sprite;
 }
 
-export function itemKind(item: string): 'grain' | 'sack' | 'loaf' {
-  if (item === 'jauho') return 'sack';
+export function itemKind(item: string): 'grain' | 'sack' | 'loaf' | 'crate' | 'bottle' {
+  if (item === 'jauho' || item === 'rypsi') return 'sack';
   if (item === 'leipa') return 'loaf';
+  if (item === 'oljy' || item === 'tilajuoma') return 'bottle';
+  if (item === 'mansikka' || item === 'auringonkukka') return 'crate';
   return 'grain';
 }

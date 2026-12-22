@@ -40,6 +40,12 @@ export const MAT = {
   }),
   window: lambert(0xd9c79a),
   smoke: new THREE.MeshLambertMaterial({ color: 0xf2f2f2, transparent: true, opacity: 0.55, flatShading: true }),
+  oil: lambert(0xc4922a),
+  brew: lambert(0x8a4a22),
+  shop: lambert(0xd9a441),
+  exportHall: lambert(0x4d6a88),
+  berry: lambert(0xd62828),
+  rape: lambert(0xffe14a),
 };
 
 function mesh(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0, z = 0): THREE.Mesh {
@@ -140,7 +146,7 @@ export function makeHarvestTool(level: number): THREE.Group {
   tool.name = 'tool';
   tool.position.set(0.38, 0.7, 0.08);
   const n = Math.max(0, Math.floor(level));
-  const tier = n <= 1 ? 0 : n === 2 ? 1 : n === 3 ? 2 : 3;
+  const tier = n <= 1 ? 0 : n === 2 ? 1 : n === 3 ? 2 : n <= 5 ? 3 : 4;
   if (tier === 0) {
     const handle = mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.42, 5), MAT.woodLight, 0, 0.04, 0);
     handle.rotation.z = 0.55;
@@ -182,20 +188,20 @@ export function makeOrbitTools(level: number): THREE.Group {
   const g = new THREE.Group();
   g.name = 'orbitTools';
   const n = Math.max(0, Math.floor(level));
-  const count = n >= 4 ? 3 : n >= 3 ? 2 : 0;
-  g.userData.tier = n >= 4 ? 3 : n >= 3 ? 2 : 0;
+  const count = n >= 6 ? 4 : n >= 4 ? 3 : n >= 3 ? 2 : 0;
+  g.userData.tier = n >= 6 ? 4 : n >= 4 ? 3 : n >= 3 ? 2 : 0;
   g.userData.level = n;
   for (let i = 0; i < count; i++) {
     const arm = new THREE.Group();
     arm.name = `orbit-${i}`;
     arm.rotation.y = (i * Math.PI * 2) / count;
     const scythe = makeScytheBlade(true);
-    scythe.position.set(1.12, 0.78, 0);
+    scythe.position.set(n >= 6 ? 1.28 : 1.12, 0.78, 0);
     arm.add(scythe);
     g.add(arm);
   }
   const trail = mesh(
-    new THREE.TorusGeometry(n >= 4 ? 1.38 : 1.18, n >= 4 ? 0.055 : 0.042, 6, 24),
+    new THREE.TorusGeometry(n >= 6 ? 1.52 : n >= 4 ? 1.38 : 1.18, n >= 4 ? 0.055 : 0.042, 6, 24),
     SLASH,
     0,
     0.7,
@@ -213,7 +219,7 @@ export function makeBackpack(level: number): THREE.Group {
   const g = new THREE.Group();
   g.name = 'backpack';
   const n = Math.max(0, Math.floor(level));
-  const tier = n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+  const tier = n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6;
   g.userData.tier = tier;
   g.userData.level = n;
   if (tier === 0) {
@@ -242,7 +248,7 @@ export function makeBackpack(level: number): THREE.Group {
     const strapL = mesh(new THREE.BoxGeometry(0.07, 0.6, 0.05), lambert(0x2a1c10), -0.17, 0.98, -0.16);
     const strapR = mesh(new THREE.BoxGeometry(0.07, 0.6, 0.05), lambert(0x2a1c10), 0.17, 0.98, -0.16);
     g.add(frame, body, pouchL, pouchR, strapL, strapR);
-  } else {
+  } else if (tier === 4) {
     const frame = mesh(new THREE.BoxGeometry(0.64, 0.72, 0.1), GOLD, 0, 0.88, -0.52);
     const body = mesh(new THREE.BoxGeometry(0.58, 0.66, 0.34), lambert(0x4a2e18), 0, 0.88, -0.36);
     const pouchL = mesh(new THREE.BoxGeometry(0.2, 0.3, 0.22), lambert(0x6b4a32), -0.4, 0.76, -0.32);
@@ -251,6 +257,20 @@ export function makeBackpack(level: number): THREE.Group {
     const strapL = mesh(new THREE.BoxGeometry(0.07, 0.64, 0.05), GOLD, -0.18, 1.0, -0.16);
     const strapR = mesh(new THREE.BoxGeometry(0.07, 0.64, 0.05), GOLD, 0.18, 1.0, -0.16);
     g.add(frame, body, pouchL, pouchR, trim, strapL, strapR);
+  } else if (tier === 5) {
+    const frame = mesh(new THREE.BoxGeometry(0.68, 0.76, 0.1), lambert(0x7ec8ff), 0, 0.9, -0.54);
+    const body = mesh(new THREE.BoxGeometry(0.6, 0.7, 0.36), lambert(0x2f4a6b), 0, 0.9, -0.36);
+    const star = mesh(new THREE.OctahedronGeometry(0.1, 0), GOLD, 0, 1.18, -0.52);
+    const strapL = mesh(new THREE.BoxGeometry(0.07, 0.66, 0.05), GOLD, -0.18, 1.02, -0.16);
+    const strapR = mesh(new THREE.BoxGeometry(0.07, 0.66, 0.05), GOLD, 0.18, 1.02, -0.16);
+    g.add(frame, body, star, strapL, strapR);
+  } else {
+    const frame = mesh(new THREE.BoxGeometry(0.72, 0.8, 0.12), GOLD, 0, 0.92, -0.56);
+    const body = mesh(new THREE.BoxGeometry(0.64, 0.74, 0.38), lambert(0x3a2416), 0, 0.92, -0.36);
+    const crown = mesh(new THREE.ConeGeometry(0.12, 0.16, 5), GOLD, 0, 1.38, -0.4);
+    const strapL = mesh(new THREE.BoxGeometry(0.075, 0.7, 0.05), GOLD, -0.2, 1.04, -0.16);
+    const strapR = mesh(new THREE.BoxGeometry(0.075, 0.7, 0.05), GOLD, 0.2, 1.04, -0.16);
+    g.add(frame, body, crown, strapL, strapR);
   }
   g.traverse((o) => {
     if (o instanceof THREE.Mesh) o.userData.owned = false;
@@ -258,10 +278,29 @@ export function makeBackpack(level: number): THREE.Group {
   return g;
 }
 
-export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja', toolLevel = 0): THREE.Group {
+export function makeCharacter(
+  kind: 'johtaja' | 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja',
+  toolLevel = 0,
+): THREE.Group {
   const g = new THREE.Group();
-  const bodyMat = kind === 'johtaja' ? MAT.overalls : kind === 'renki' ? MAT.renki : MAT.kuljettaja;
-  const hatMat = kind === 'johtaja' ? MAT.straw : kind === 'renki' ? MAT.hatRenki : lambert(0x6b3e12);
+  const bodyMat =
+    kind === 'johtaja'
+      ? MAT.overalls
+      : kind === 'renki'
+        ? MAT.renki
+        : kind === 'kuljettaja'
+          ? MAT.kuljettaja
+          : kind === 'mekaanikko'
+            ? lambert(0x5a6570)
+            : lambert(0xb4332a);
+  const hatMat =
+    kind === 'johtaja'
+      ? MAT.straw
+      : kind === 'renki'
+        ? MAT.hatRenki
+        : kind === 'myyja'
+          ? lambert(0xf4ead0)
+          : lambert(0x6b3e12);
 
   const leftLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x3b2a1a), -0.12, 0.28, 0);
   const rightLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x3b2a1a), 0.12, 0.28, 0);
@@ -287,9 +326,10 @@ export function makeCharacter(kind: 'johtaja' | 'renki' | 'kuljettaja', toolLeve
   cashStack.name = 'cashStack';
   cashStack.position.set(0.42, 1.02, -0.18);
 
-  const tool = kind === 'kuljettaja' ? new THREE.Group() : makeHarvestTool(kind === 'johtaja' ? toolLevel : 0);
+  const harvestKind = kind === 'johtaja' || kind === 'renki';
+  const tool = harvestKind ? makeHarvestTool(kind === 'johtaja' ? toolLevel : 0) : new THREE.Group();
   tool.name = 'tool';
-  if (kind === 'kuljettaja') tool.position.set(0.38, 0.7, 0.08);
+  if (!harvestKind) tool.position.set(0.38, 0.7, 0.08);
   const orbit = kind === 'johtaja' ? makeOrbitTools(toolLevel) : new THREE.Group();
   orbit.name = 'orbitTools';
 
@@ -420,6 +460,7 @@ export function makeMill(): THREE.Group {
     hub.add(arm);
   }
   g.add(body, roof, hub);
+  addUpgradeBits(g, 0xd9c7a0);
   const label = makeLabelSprite('Mylly');
   label.position.set(0, 6.4, 0);
   g.add(label);
@@ -444,6 +485,7 @@ export function makeBakery(): THREE.Group {
     smoke.add(puff);
   }
   g.add(body, roof, door, winL, winR, chimney, smoke);
+  addUpgradeBits(g, 0xc9843a);
   const label = makeLabelSprite('Leipomo');
   label.position.set(0, 5.4, 0);
   g.add(label);
@@ -769,23 +811,66 @@ export function makeStationCrate(): THREE.Group {
   return g;
 }
 
-export function makeDropItem(item: string): THREE.Mesh {
+export function makeDropItem(item: string): THREE.Object3D {
+  const g = new THREE.Group();
+  g.userData.owned = true;
   if (item === 'jauho') {
-    const sack = mesh(new THREE.BoxGeometry(0.28, 0.22, 0.2), lambert(0xf3efe2));
-    sack.userData.owned = true;
-    return sack;
-  }
-  if (item === 'leipa') {
+    g.add(mesh(new THREE.BoxGeometry(0.28, 0.22, 0.2), lambert(0xf3efe2)));
+  } else if (item === 'leipa') {
     const loaf = mesh(new THREE.CapsuleGeometry(0.08, 0.2, 3, 6), lambert(0xc9843a));
     loaf.rotation.z = Math.PI / 2;
-    loaf.userData.owned = true;
-    return loaf;
+    g.add(loaf);
+  } else if (item === 'oljy') {
+    const crate = mesh(new THREE.BoxGeometry(0.3, 0.16, 0.22), MAT.woodLight);
+    const bottle = mesh(new THREE.CylinderGeometry(0.045, 0.05, 0.2, 6), lambert(0xe0b43a), 0, 0.16, 0);
+    g.add(crate, bottle);
+  } else if (item === 'tilajuoma') {
+    const crate = mesh(new THREE.BoxGeometry(0.3, 0.14, 0.22), MAT.wood);
+    const bottle = mesh(new THREE.CylinderGeometry(0.04, 0.045, 0.22, 6), lambert(0xc47a28), 0, 0.16, 0);
+    g.add(crate, bottle);
+  } else if (item === 'mansikka') {
+    const crate = mesh(new THREE.BoxGeometry(0.32, 0.12, 0.24), MAT.woodLight);
+    const berryA = mesh(new THREE.SphereGeometry(0.07, 5, 4), MAT.berry, -0.06, 0.13, 0.02);
+    const berryB = mesh(new THREE.SphereGeometry(0.065, 5, 4), MAT.berry, 0.06, 0.13, -0.02);
+    const berryC = mesh(new THREE.SphereGeometry(0.06, 5, 4), lambert(0xff3b3b), 0, 0.16, 0.04);
+    g.add(crate, berryA, berryB, berryC);
+  } else if (item === 'rypsi') {
+    const sack = mesh(new THREE.BoxGeometry(0.26, 0.2, 0.18), lambert(0xc6d46a));
+    const bloom = mesh(new THREE.SphereGeometry(0.09, 5, 4), MAT.rape, 0, 0.16, 0);
+    const bloomB = mesh(new THREE.SphereGeometry(0.06, 5, 4), lambert(0xfff08a), 0.08, 0.14, 0.04);
+    g.add(sack, bloom, bloomB);
+  } else if (item === 'auringonkukka') {
+    const crate = mesh(new THREE.BoxGeometry(0.28, 0.12, 0.2), MAT.woodLight);
+    const head = mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.04, 8), lambert(0xf2b21b), 0, 0.14, 0);
+    const disk = mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.05, 6), lambert(0x5a3214), 0, 0.15, 0);
+    g.add(crate, head, disk);
+  } else if (item === 'maissi') {
+    const cob = mesh(new THREE.CylinderGeometry(0.05, 0.055, 0.28, 6), lambert(0xf0d24a));
+    cob.rotation.z = Math.PI / 2;
+    g.add(cob);
+  } else if (item === 'ohra') {
+    const sheaf = mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.34, 6), lambert(0xd9c27a));
+    sheaf.rotation.z = Math.PI / 2;
+    const tie = mesh(new THREE.TorusGeometry(0.06, 0.012, 4, 8), MAT.wood);
+    tie.rotation.y = Math.PI / 2;
+    g.add(sheaf, tie);
+  } else {
+    const sheaf = mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.36, 6), lambert(0xe8c547));
+    sheaf.rotation.z = Math.PI / 2;
+    const tie = mesh(new THREE.TorusGeometry(0.065, 0.014, 4, 8), lambert(0xc4a46a));
+    tie.rotation.y = Math.PI / 2;
+    g.add(sheaf, tie);
   }
-  const color = item === 'ohra' ? 0xd9c27a : item === 'maissi' ? 0xf0d24a : item === 'auringonkukka' ? 0xf2b21b : 0xe8c547;
-  const sheaf = mesh(new THREE.CylinderGeometry(0.07, 0.1, 0.34, 6), lambert(color));
-  sheaf.rotation.z = Math.PI / 2;
-  sheaf.userData.owned = true;
-  return sheaf;
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = true;
+  });
+  return g;
+}
+
+export function makeCarryItem(item: string): THREE.Object3D {
+  const obj = makeDropItem(item);
+  obj.scale.setScalar(0.92);
+  return obj;
 }
 
 export function makeStationPad(color: number): THREE.Mesh {
@@ -798,10 +883,10 @@ export function cropGeometry(): THREE.BufferGeometry {
   const head = new THREE.SphereGeometry(0.11, 6, 5);
   head.scale(0.85, 1.85, 0.85);
   head.translate(0, 0.88, 0);
-  return mergeGeometries([stem, head]);
+  return mergeSimple([stem, head]);
 }
 
-function mergeGeometries(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
+function mergeSimple(geos: THREE.BufferGeometry[]): THREE.BufferGeometry {
   const merged = new THREE.BufferGeometry();
   const positions: number[] = [];
   const normals: number[] = [];
@@ -825,4 +910,130 @@ export function cashGeometry(): THREE.BufferGeometry {
 
 export function bundleGeometry(): THREE.BufferGeometry {
   return new THREE.BoxGeometry(0.28, 0.12, 0.18);
+}
+
+function addUpgradeBits(g: THREE.Group, color: number): void {
+  const extra = new THREE.Group();
+  extra.name = 'upgradeBits';
+  extra.visible = false;
+  extra.add(mesh(new THREE.CylinderGeometry(0.42, 0.48, 1.6, 8), lambert(color), 2.4, 0.8, -1.4));
+  extra.add(mesh(new THREE.BoxGeometry(1.6, 0.08, 0.7), MAT.trim, 0, 3.9, 2.2));
+  extra.add(mesh(new THREE.BoxGeometry(1.1, 0.42, 0.08), MAT.woodLight, 0, 3.55, 2.35));
+  g.add(extra);
+}
+
+export function makeOilPress(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(6.2, 3.2, 5.0), MAT.oil, 0, 1.6, 0);
+  const roof = mesh(new THREE.BoxGeometry(6.8, 0.28, 5.5), MAT.roof, 0, 3.34, 0);
+  const tank = mesh(new THREE.CylinderGeometry(1.05, 1.15, 2.8, 8), lambert(0xd9c27a), -1.9, 2.6, -1.2);
+  const press = mesh(new THREE.CylinderGeometry(0.7, 0.85, 1.8, 8), lambert(0x8d939c), 1.6, 1.6, 1.5);
+  const pipe = mesh(new THREE.CylinderGeometry(0.12, 0.12, 1.8, 6), lambert(0xcfd6dc), -0.2, 2.4, -1.2);
+  pipe.rotation.z = Math.PI / 2;
+  const door = mesh(new THREE.BoxGeometry(1.2, 1.9, 0.1), MAT.wood, 0, 0.95, 2.55);
+  g.add(body, roof, tank, press, pipe, door);
+  addUpgradeBits(g, 0xc4922a);
+  const label = makeLabelSprite('ÖLJYNPURISTAMO', 'Kylmäpuristus');
+  label.position.set(0, 4.8, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeBrewery(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(6.6, 3.3, 5.2), MAT.brew, 0, 1.65, 0);
+  const roof = mesh(new THREE.ConeGeometry(4.2, 1.5, 6), MAT.roof, 0, 4.05, 0);
+  const vatL = mesh(new THREE.CylinderGeometry(0.85, 0.9, 2.2, 8), lambert(0xb07a3c), -2.0, 1.5, 1.7);
+  const vatR = mesh(new THREE.CylinderGeometry(0.85, 0.9, 2.2, 8), lambert(0xb07a3c), 2.0, 1.5, 1.7);
+  const door = mesh(new THREE.BoxGeometry(1.2, 2.0, 0.1), MAT.trim, 0, 1.0, 2.66);
+  g.add(body, roof, vatL, vatR, door);
+  addUpgradeBits(g, 0x8a4a22);
+  const label = makeLabelSprite('KÄSITYÖPANIMO', 'Tilajuoma');
+  label.position.set(0, 5.4, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeFarmShop(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(7.2, 3.4, 5.4), MAT.shop, 0, 1.7, 0);
+  const roof = mesh(new THREE.BoxGeometry(7.8, 0.28, 6.0), MAT.roof, 0, 3.54, 0);
+  const awning = mesh(new THREE.BoxGeometry(6.4, 0.1, 1.4), CANVAS_RED, 0, 2.55, 2.9);
+  awning.rotation.x = -0.2;
+  const door = mesh(new THREE.BoxGeometry(1.3, 2.1, 0.1), MAT.trim, 0, 1.05, 2.76);
+  const winL = mesh(new THREE.BoxGeometry(1.3, 1.0, 0.1), MAT.window, -2.2, 2.0, 2.76);
+  const winR = mesh(new THREE.BoxGeometry(1.3, 1.0, 0.1), MAT.window, 2.2, 2.0, 2.76);
+  const table = mesh(new THREE.BoxGeometry(1.6, 0.12, 0.8), MAT.woodLight, 2.4, 0.7, 3.3);
+  g.add(body, roof, awning, door, winL, winR, table);
+  addUpgradeBits(g, 0xd9a441);
+  const label = makeLabelSprite('TILAKAUPPA', 'Kahvila');
+  label.position.set(0, 4.9, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeExportTerminal(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(8.4, 3.6, 5.6), MAT.exportHall, 0, 1.8, 0);
+  const roof = mesh(new THREE.BoxGeometry(9.0, 0.26, 6.2), lambert(0x2c3e50), 0, 3.74, 0);
+  const dock = mesh(new THREE.BoxGeometry(7.6, 0.28, 2.2), MAT.woodLight, 0, 0.2, 3.4);
+  const door = mesh(new THREE.BoxGeometry(2.4, 2.4, 0.12), lambert(0x1f2a36), 0, 1.2, 2.86);
+  const crane = mesh(new THREE.BoxGeometry(0.22, 3.2, 0.22), lambert(0xf0c43a), 3.4, 2.4, 2.2);
+  g.add(body, roof, dock, door, crane);
+  addUpgradeBits(g, 0x4d6a88);
+  const label = makeLabelSprite('VIENTITERMINAALI', 'Rahti');
+  label.position.set(0, 5.2, 0);
+  g.add(label);
+  return g;
+}
+
+export function makeFreightTruck(): THREE.Group {
+  const g = makeTruck();
+  g.scale.setScalar(1.18);
+  return g;
+}
+
+export function makeHauler(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(1.45, 0.7, 2.4), lambert(0x3d6ea8), 0, 0.8, 0);
+  const cab = mesh(new THREE.BoxGeometry(1.3, 0.7, 0.85), lambert(0x2c3e50), 0, 1.3, 0.7);
+  const bed = mesh(new THREE.BoxGeometry(1.3, 0.16, 1.15), MAT.woodLight, 0, 0.95, -0.55);
+  for (const [x, z] of [
+    [-0.7, 0.75],
+    [0.7, 0.75],
+    [-0.7, -0.8],
+    [0.7, -0.8],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.2, 8), MAT.tire, x, 0.26, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(body, cab, bed);
+  return g;
+}
+
+export function makeSeeder(): THREE.Group {
+  const g = new THREE.Group();
+  const body = mesh(new THREE.BoxGeometry(1.6, 0.55, 1.8), lambert(0x3d7a32), 0, 0.7, 0);
+  const hopper = mesh(new THREE.BoxGeometry(1.2, 0.7, 0.8), lambert(0xc4a46a), 0, 1.2, -0.2);
+  const bar = mesh(new THREE.BoxGeometry(2.4, 0.12, 0.28), MAT.wood, 0, 0.38, 1.05);
+  for (const [x, z] of [
+    [-0.75, 0.55],
+    [0.75, 0.55],
+    [-0.75, -0.6],
+    [0.75, -0.6],
+  ] as [number, number][]) {
+    const w = mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 8), MAT.tire, x, 0.28, z);
+    w.rotation.z = Math.PI / 2;
+    w.name = 'wheel';
+    g.add(w);
+  }
+  g.add(body, hopper, bar);
+  return g;
+}
+
+export function setBuildingLevelVisual(rig: THREE.Group, level: number): void {
+  const bits = rig.getObjectByName('upgradeBits');
+  if (bits) bits.visible = level >= 3;
 }

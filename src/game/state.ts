@@ -4,9 +4,11 @@ import type {
   Actor,
   Buyer,
   DutyMarker,
+  ExportState,
   Field,
   Floater,
   FlyFx,
+  Licenses,
   Machine,
   MarketGood,
   Particle,
@@ -14,6 +16,7 @@ import type {
   Processor,
   RushOrder,
   SaveData,
+  ShopState,
   UnlockPad,
   Worker,
 } from './types';
@@ -33,6 +36,12 @@ export interface GameState {
   pops: PopFx[];
   mill: Processor;
   bakery: Processor;
+  oilPress: Processor;
+  brewery: Processor;
+  shop: ShopState;
+  exportDock: ExportState;
+  licenses: Licenses;
+  stars: number;
   coins: number;
   cashPile: number;
   carriedCash: number;
@@ -44,9 +53,11 @@ export interface GameState {
   customerCd: number;
   vanCd: number;
   truckCd: number;
+  shopCd: number;
   rushCd: number;
   cashWarnCd: number;
   workshopArmed: boolean;
+  licenseArmed: boolean;
   nextWorkerId: number;
   nextFlyId: number;
   nextBuyerId: number;
@@ -57,4 +68,5 @@ export interface GameState {
   ui: GameUI;
   persist: () => void;
   openWorkshop: () => void;
+  openLicenses: () => void;
 }

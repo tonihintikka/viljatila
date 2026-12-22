@@ -1,13 +1,29 @@
-import { STAFF_TOOL_LEVEL, UPGRADE_INFO, capacityFor, createPads, upgradeCost } from '../config';
+import {
+  LICENSE_INFO,
+  LICENSE_ORDER,
+  STAFF_TOOL_LEVEL,
+  UPGRADE_INFO,
+  capacityFor,
+  createPads,
+  licenseCost,
+  processorCap,
+  upgradeCost,
+} from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
-import type { UnlockPad, UpgradeId } from '../types';
+import type { BuildingId, LicenseId, UnlockPad, UpgradeId } from '../types';
 import { burst, spawnFly } from './fx';
 import { spendCash, spendableCash } from './treasury';
 import { spawnMachine, spawnWorker } from './workers';
 
 export function createWorldPads(state: GameState): void {
   state.pads = createPads();
+}
+
+function buildingLevelFromPads(state: GameState, building: BuildingId, unlockId: string): number {
+  const unlocked = state.pads.find((p) => p.id === unlockId)?.unlocked ? 1 : 0;
+  const extra = state.pads.find((p) => p.buildingId === building)?.level ?? 0;
+  return Math.max(unlocked, unlocked + extra);
 }
 
 export function applyPadSave(state: GameState): void {
@@ -22,10 +38,24 @@ export function applyPadSave(state: GameState): void {
       if (field) field.unlocked = true;
     }
   }
-  state.mill.unlocked = state.pads.find((p) => p.id === 'unlock-mylly')?.unlocked ?? state.mill.unlocked;
-  state.bakery.unlocked = state.pads.find((p) => p.id === 'unlock-leipomo')?.unlocked ?? state.bakery.unlocked;
+  syncBuildings(state);
   syncUnlockSpawns(state);
   refreshCapacity(state);
+}
+
+function syncBuildings(state: GameState): void {
+  state.mill.unlocked = state.pads.find((p) => p.id === 'unlock-mylly')?.unlocked ?? state.mill.unlocked;
+  state.bakery.unlocked = state.pads.find((p) => p.id === 'unlock-leipomo')?.unlocked ?? state.bakery.unlocked;
+  state.oilPress.unlocked = state.pads.find((p) => p.id === 'unlock-oljy')?.unlocked ?? state.oilPress.unlocked;
+  state.brewery.unlocked = state.pads.find((p) => p.id === 'unlock-panimo')?.unlocked ?? state.brewery.unlocked;
+  state.shop.unlocked = state.pads.find((p) => p.id === 'unlock-kauppa')?.unlocked ?? state.shop.unlocked;
+  state.exportDock.unlocked = state.pads.find((p) => p.id === 'unlock-vienti')?.unlocked ?? state.exportDock.unlocked;
+  state.mill.level = buildingLevelFromPads(state, 'mill', 'unlock-mylly');
+  state.bakery.level = buildingLevelFromPads(state, 'bakery', 'unlock-leipomo');
+  state.oilPress.level = buildingLevelFromPads(state, 'oilpress', 'unlock-oljy');
+  state.brewery.level = buildingLevelFromPads(state, 'brewery', 'unlock-panimo');
+  state.shop.level = buildingLevelFromPads(state, 'shop', 'unlock-kauppa');
+  state.exportDock.level = buildingLevelFromPads(state, 'export', 'unlock-vienti');
 }
 
 export function updatePads(state: GameState, dt: number): void {
@@ -73,7 +103,9 @@ export function padLockLabel(pad: UnlockPad): string {
 }
 
 export function currentPadCost(pad: UnlockPad): number {
-  return pad.repeatable ? Math.round(pad.cost * Math.pow(1.7, pad.level)) : pad.cost;
+  if (!pad.repeatable) return pad.cost;
+  const growth = pad.kind === 'upgrade' || pad.kind === 'machineUpgrade' ? 1.58 : 1.7;
+  return Math.round(pad.cost * Math.pow(growth, pad.level));
 }
 
 function completePad(state: GameState, pad: UnlockPad): void {
@@ -91,6 +123,9 @@ function completePad(state: GameState, pad: UnlockPad): void {
     if (field) field.unlocked = true;
     state.pops.push({ id: pad.fieldId ?? pad.id, x: pad.x, y: pad.y, t: 0 });
   }
+  if (pad.kind === 'land') {
+    state.pops.push({ id: pad.id, x: pad.x, y: pad.y, t: 0 });
+  }
   if (pad.kind === 'mill') {
     state.mill.unlocked = true;
     state.pops.push({ id: 'mill', x: pad.x, y: pad.y, t: 0 });
@@ -99,32 +134,64 @@ function completePad(state: GameState, pad: UnlockPad): void {
     state.bakery.unlocked = true;
     state.pops.push({ id: 'bakery', x: pad.x, y: pad.y, t: 0 });
   }
+  if (pad.kind === 'oilpress') {
+    state.oilPress.unlocked = true;
+    state.pops.push({ id: 'oilpress', x: pad.x, y: pad.y, t: 0 });
+  }
+  if (pad.kind === 'brewery') {
+    state.brewery.unlocked = true;
+    state.pops.push({ id: 'brewery', x: pad.x, y: pad.y, t: 0 });
+  }
+  if (pad.kind === 'shop') {
+    state.shop.unlocked = true;
+    state.pops.push({ id: 'shop', x: pad.x, y: pad.y, t: 0 });
+  }
+  if (pad.kind === 'export') {
+    state.exportDock.unlocked = true;
+    state.pops.push({ id: 'export', x: pad.x, y: pad.y, t: 0 });
+  }
   if (pad.kind === 'silo') {
     refreshCapacity(state);
     state.pops.push({ id: 'silo', x: pad.x, y: pad.y, t: 0 });
   }
-  if (pad.kind === 'traktori' || pad.kind === 'puimuri') {
+  if (pad.kind === 'traktori' || pad.kind === 'puimuri' || pad.kind === 'kuljetusauto' || pad.kind === 'kylvokone') {
     state.pops.push({ id: pad.kind, x: pad.x, y: pad.y, t: 0 });
   }
+  if (pad.kind === 'upgrade' || pad.kind === 'machineUpgrade') {
+    state.pops.push({ id: pad.id, x: pad.x, y: pad.y, t: 0 });
+  }
+  syncBuildings(state);
   syncUnlockSpawns(state);
   state.audio.unlock();
   burst(state, pad.x, pad.y, '#fff6dc', 18);
-  state.floaters.push({ x: pad.x, y: pad.y - 40, text: `${pad.label} avattu!`, life: 1.4, color: '#fff6dc' });
+  const done = pad.repeatable ? `${pad.label} ${pad.level}` : `${pad.label} avattu!`;
+  state.floaters.push({ x: pad.x, y: pad.y - 40, text: done, life: 1.4, color: '#fff6dc' });
   state.persist();
 }
 
 export function syncUnlockSpawns(state: GameState): void {
-  const renki = state.pads.find((p) => p.id === 'unlock-renki')?.level ?? 0;
-  const carriers = state.pads.find((p) => p.id === 'unlock-kuljettaja')?.level ?? 0;
-  const haveRenki = state.workers.filter((w) => w.kind === 'renki').length;
-  const haveCarry = state.workers.filter((w) => w.kind === 'kuljettaja').length;
-  for (let i = haveRenki; i < renki; i++) spawnWorker(state, 'renki');
-  for (let i = haveCarry; i < carriers; i++) spawnWorker(state, 'kuljettaja');
-  if (state.pads.find((p) => p.id === 'unlock-traktori')?.unlocked && !state.machines.some((m) => m.kind === 'traktori')) {
-    spawnMachine(state, 'traktori');
+  const counts: { kind: 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja'; id: string }[] = [
+    { kind: 'renki', id: 'unlock-renki' },
+    { kind: 'kuljettaja', id: 'unlock-kuljettaja' },
+    { kind: 'mekaanikko', id: 'unlock-mekaanikko' },
+    { kind: 'myyja', id: 'unlock-myyja' },
+  ];
+  for (const row of counts) {
+    const want = state.pads.find((p) => p.id === row.id)?.level ?? 0;
+    const have = state.workers.filter((w) => w.kind === row.kind).length;
+    for (let i = have; i < want; i++) spawnWorker(state, row.kind);
   }
-  if (state.pads.find((p) => p.id === 'unlock-puimuri')?.unlocked && !state.machines.some((m) => m.kind === 'puimuri')) {
-    spawnMachine(state, 'puimuri');
+  const machines: { kind: 'traktori' | 'puimuri' | 'kuljetusauto' | 'kylvokone'; id: string; up?: string }[] = [
+    { kind: 'traktori', id: 'unlock-traktori', up: 'upgrade-traktori' },
+    { kind: 'puimuri', id: 'unlock-puimuri', up: 'upgrade-puimuri' },
+    { kind: 'kuljetusauto', id: 'unlock-kuljetusauto' },
+    { kind: 'kylvokone', id: 'unlock-kylvokone' },
+  ];
+  for (const row of machines) {
+    if (!state.pads.find((p) => p.id === row.id)?.unlocked) continue;
+    if (!state.machines.some((m) => m.kind === row.kind)) spawnMachine(state, row.kind);
+    const machine = state.machines.find((m) => m.kind === row.kind);
+    if (machine) machine.level = 1 + (row.up ? (state.pads.find((p) => p.id === row.up)?.level ?? 0) : 0);
   }
 }
 
@@ -137,6 +204,25 @@ export function buyUpgrade(state: GameState, id: UpgradeId): void {
   refreshCapacity(state);
   state.ui.renderUpgrades(state.save.upgrades, state.coins, (next) => buyUpgrade(state, next));
   state.audio.unlock();
+  state.persist();
+}
+
+export function buyLicense(state: GameState, id: LicenseId): void {
+  const info = LICENSE_INFO[id];
+  if (!info.repeatable && state.licenses[id] > 0) return;
+  if (id !== 'lahiruoka') {
+    const idx = LICENSE_ORDER.indexOf(id);
+    const prev = LICENSE_ORDER[idx - 1];
+    if (prev && state.licenses[prev] <= 0) return;
+  }
+  const cost = licenseCost(id, state.licenses);
+  if (state.coins < cost) return;
+  state.coins -= cost;
+  state.licenses[id] += 1;
+  if (id === 'imperiumi') state.stars += 1;
+  state.ui.renderLicenses(state.licenses, state.coins, (next) => buyLicense(state, next));
+  state.audio.unlock();
+  state.floaters.push({ x: state.player.x, y: state.player.y - 30, text: `${info.name} ostettu!`, life: 1.3, color: '#fff6dc' });
   state.persist();
 }
 
@@ -162,19 +248,15 @@ export function applyOffline(state: GameState): void {
     state.save.lastSave = Date.now();
     return;
   }
-  const workers =
-    (state.pads.find((p) => p.id === 'unlock-renki')?.level ?? 0) +
-    (state.pads.find((p) => p.id === 'unlock-kuljettaja')?.level ?? 0);
-  const machines =
-    (state.pads.find((p) => p.id === 'unlock-traktori')?.unlocked ? 1 : 0) +
-    (state.pads.find((p) => p.id === 'unlock-puimuri')?.unlocked ? 2 : 0);
+  const workers = state.workers.length;
+  const machines = state.machines.length;
   const capped = Math.min(elapsed, 8 * 3600);
   state.save.lastSave = Date.now();
   if (workers + machines <= 0) {
     state.persist();
     return;
   }
-  const rate = workers * 0.55 + machines * 1.1;
+  const rate = workers * 0.55 + machines * 1.1 + state.stars * 0.15;
   const earned = Math.floor(capped * rate);
   if (earned <= 0) {
     state.persist();
@@ -183,4 +265,15 @@ export function applyOffline(state: GameState): void {
   state.cashPile += earned;
   state.ui.showOffline(capped, earned);
   state.persist();
+}
+
+export function landUnlocked(state: GameState, landId?: string): boolean {
+  if (!landId) return true;
+  if (landId === 'lansi') return Boolean(state.pads.find((p) => p.id === 'unlock-lansi')?.unlocked);
+  if (landId === 'etela') return Boolean(state.pads.find((p) => p.id === 'unlock-etela')?.unlocked);
+  return true;
+}
+
+export function stationCap(level: number): number {
+  return processorCap(level);
 }

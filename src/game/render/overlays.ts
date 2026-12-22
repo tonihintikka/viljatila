@@ -1,20 +1,15 @@
 import * as THREE from 'three';
 import { wx, wz } from '../config';
 import { makeUnlockPad, updateLabelSprite } from '../models';
-import type { UnlockPad } from '../types';
-import { padGateMet, padLockLabel, padShown } from '../systems/progression';
+import { currentPadCost, padGateMet, padLockLabel, padShown } from '../systems/progression';
 import type { SceneRig } from './scene';
 import type { RenderState } from './types';
-
-function padCost(pad: UnlockPad): number {
-  if (!pad.repeatable) return pad.cost;
-  return Math.round(pad.cost * Math.pow(1.7, pad.level));
-}
 
 export class OverlayView {
   private padRigs = new Map<string, THREE.Group>();
   private arrowEl: HTMLDivElement;
   private floaterRoot: HTMLDivElement;
+  private goalEl: HTMLDivElement;
 
   constructor() {
     this.arrowEl = document.createElement('div');
@@ -25,6 +20,8 @@ export class OverlayView {
     this.floaterRoot = document.createElement('div');
     this.floaterRoot.id = 'floaters';
     document.getElementById('app')!.appendChild(this.floaterRoot);
+
+    this.goalEl = document.getElementById('goal-banner') as HTMLDivElement;
   }
 
   sync(state: RenderState, scene: THREE.Scene): void {
@@ -45,7 +42,7 @@ export class OverlayView {
       rig.visible = visible;
       if (!visible) continue;
       rig.position.set(wx(pad.x), 0, wz(pad.y));
-      const cost = Math.max(1, padCost(pad));
+      const cost = Math.max(1, currentPadCost(pad));
       const progress = Math.min(1, 1 - pad.remaining / cost);
       const fill = rig.getObjectByName('fill');
       if (fill) fill.scale.set(Math.max(0.08, progress), 1, Math.max(0.08, progress));
@@ -77,12 +74,12 @@ export class OverlayView {
   }
 
   updateArrow(state: RenderState, sceneRig: SceneRig): void {
-    const pad = state.nextPad;
-    if (!pad) {
+    const goal = state.nextGoal;
+    if (!goal) {
       this.arrowEl.hidden = true;
       return;
     }
-    const p = sceneRig.worldToScreen(pad.x, pad.y);
+    const p = sceneRig.worldToScreen(goal.x, goal.y);
     const margin = 36;
     if (p.x > margin && p.x < state.canvasW - margin && p.y > 90 && p.y < state.canvasH - margin) {
       this.arrowEl.hidden = true;
@@ -97,5 +94,16 @@ export class OverlayView {
     const y = cy + Math.sin(ang) * ry * 0.86;
     this.arrowEl.hidden = false;
     this.arrowEl.style.transform = `translate(${x}px, ${y}px) rotate(${ang}rad)`;
+  }
+
+  updateGoal(state: RenderState): void {
+    if (!this.goalEl) return;
+    const goal = state.nextGoal;
+    if (!goal) {
+      this.goalEl.hidden = true;
+      return;
+    }
+    this.goalEl.hidden = false;
+    this.goalEl.textContent = `Seuraava tavoite: ${goal.label}`;
   }
 }

@@ -5,15 +5,18 @@ import {
   bundleGeometry,
   cashGeometry,
   makeBackpack,
+  makeCarryItem,
   makeCharacter,
   makeCombine,
   makeHarvestTool,
+  makeHauler,
   makeOrbitTools,
+  makeSeeder,
   makeTractor,
   updateLabelSprite,
 } from '../models';
 import type { Actor } from '../types';
-import { disposeRig, dummy, itemKind, tint } from './gfx';
+import { disposeRig, dummy, tint } from './gfx';
 import type { RenderState } from './types';
 import type { WorldView } from './world';
 
@@ -59,7 +62,14 @@ export class ActorView {
     }
     for (const machine of state.machines) {
       if (!this.machineRigs.has(machine.kind)) {
-        const rig = machine.kind === 'traktori' ? makeTractor() : makeCombine();
+        const rig =
+          machine.kind === 'traktori'
+            ? makeTractor()
+            : machine.kind === 'puimuri'
+              ? makeCombine()
+              : machine.kind === 'kuljetusauto'
+                ? makeHauler()
+                : makeSeeder();
         rig.traverse((o) => {
           o.frustumCulled = false;
         });
@@ -193,7 +203,7 @@ export class ActorView {
   private syncPlayerBackpack(level: number): void {
     const current = this.playerRig.getObjectByName('backpack');
     const n = Math.max(0, Math.floor(level));
-    const tier = n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : 4;
+    const tier = n <= 0 ? 0 : n <= 2 ? 1 : n <= 4 ? 2 : n <= 6 ? 3 : n <= 8 ? 4 : n <= 10 ? 5 : 6;
     if (current && current.userData.tier === tier) return;
     if (current) this.playerRig.remove(current);
     this.playerRig.add(makeBackpack(n));
@@ -238,7 +248,7 @@ export class ActorView {
       const spinning = harvestLevel >= 3;
       orbit.visible = spinning;
       if (spinning) {
-        const speed = harvestLevel >= 4 ? 10 : 6.5;
+        const speed = harvestLevel >= 6 ? 12 : harvestLevel >= 4 ? 10 : 6.5;
         orbit.rotation.y = time * speed;
         const trail = orbit.getObjectByName('slashTrail');
         if (trail) trail.visible = actor.swing > 0 || actor.harvestCd > 0;
@@ -281,22 +291,17 @@ export class ActorView {
     }
     for (let i = 0; i < n; i++) {
       const item = carry[i];
-      let mesh = group.children[i] as THREE.Mesh | undefined;
-      if (!mesh) {
-        const kind = itemKind(item);
-        const geo =
-          kind === 'sack'
-            ? new THREE.BoxGeometry(0.26, 0.16, 0.18)
-            : kind === 'loaf'
-              ? new THREE.CapsuleGeometry(0.08, 0.16, 3, 6)
-              : new THREE.CylinderGeometry(0.07, 0.09, 0.28, 6);
-        mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: ITEMS[item].color, flatShading: true }));
-        mesh.castShadow = true;
-        mesh.userData.owned = true;
-        if (kind === 'grain') mesh.rotation.z = Math.PI / 2;
+      let mesh = group.children[i] as THREE.Object3D | undefined;
+      if (!mesh || mesh.userData.item !== item) {
+        if (mesh) {
+          group.remove(mesh);
+          disposeRig(mesh);
+        }
+        mesh = makeCarryItem(item);
+        mesh.userData.item = item;
         group.add(mesh);
       }
-      mesh.position.set((i % 2) * 0.08 - 0.04, 0.08 + Math.floor(i / 2) * 0.13, 0);
+      mesh.position.set((i % 2) * 0.1 - 0.05, 0.08 + Math.floor(i / 2) * 0.14, 0);
     }
   }
 

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { wx, wz } from '../config';
-import { bundleGeometry, makeCustomer, makeTruck, makeVan } from '../models';
+import { bundleGeometry, makeCustomer, makeFreightTruck, makeTruck, makeVan } from '../models';
 import { disposeRig } from './gfx';
 import type { RenderState } from './types';
 
@@ -11,7 +11,14 @@ export class BuyerView {
     const liveBuyers = new Set(state.buyers.map((b) => b.id));
     for (const buyer of state.buyers) {
       if (!this.buyerRigs.has(buyer.id)) {
-        const rig = buyer.kind === 'asiakas' ? makeCustomer(buyer.outfit) : buyer.kind === 'pakettiauto' ? makeVan() : makeTruck();
+        const rig =
+          buyer.kind === 'asiakas'
+            ? makeCustomer(buyer.outfit)
+            : buyer.kind === 'pakettiauto'
+              ? makeVan()
+              : buyer.kind === 'vientirekka'
+                ? makeFreightTruck()
+                : makeTruck();
         rig.traverse((o) => {
           o.frustumCulled = false;
         });

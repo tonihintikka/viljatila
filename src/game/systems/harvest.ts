@@ -8,8 +8,11 @@ import { burst } from './fx';
 export function makeStalks(field: Field): Stalk[] {
   const stalks: Stalk[] = [];
   const { x, y, w, h } = field.rect;
-  for (let gy = y + 22; gy < y + h - 16; gy += 22) {
-    for (let gx = x + 18; gx < x + w - 14; gx += 20) {
+  const crop = CROPS[field.crop];
+  const stepX = crop.spacingX;
+  const stepY = crop.spacingY;
+  for (let gy = y + 22; gy < y + h - 16; gy += stepY) {
+    for (let gx = x + 18; gx < x + w - 14; gx += stepX) {
       stalks.push({ x: gx, y: gy, growth: 0.75 + ((gx * 13 + gy) % 10) / 40 });
     }
   }

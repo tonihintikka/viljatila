@@ -4,17 +4,29 @@ import {
   BAKERY_IN,
   BAKERY_OUT,
   BARN,
+  BREW_IN,
+  BREW_OUT,
+  BREWERY,
   CASH_PAD,
   CROPS,
+  EXPORT,
+  EXPORT_IN,
   FIELD_DEFS,
+  LAND_ZONES,
+  LICENSE_PAD,
   MARKET_STALL,
   MILL,
   MILL_IN,
   MILL_OUT,
   OFFICE,
   OFFICE_DROP,
+  OIL_IN,
+  OIL_OUT,
+  OILPRESS,
   ROAD,
   SELL_ZONE,
+  SHOP,
+  SHOP_IN,
   SILO,
   STATION_STACK_CAP,
   WORKSHOP,
@@ -26,16 +38,19 @@ import {
 } from '../config';
 import {
   MAT,
-  cropGeometry,
   makeBakery,
   makeBarn,
+  makeBrewery,
   makeBush,
   makeCashPad,
-  makeFencePost,
   makeDropItem,
+  makeExportTerminal,
+  makeFarmShop,
+  makeFencePost,
   makeMarketStall,
   makeMill,
   makeOffice,
+  makeOilPress,
   makeRock,
   makeScenicWindmill,
   makeSilo,
@@ -43,8 +58,10 @@ import {
   makeStationPad,
   makeTree,
   makeWorkshop,
+  setBuildingLevelVisual,
   updateLabelSprite,
 } from '../models';
+import { cropGeometryFor, sproutGeometry } from './cropMeshes';
 import { disposeRig, makeStationLabel, setGhost } from './gfx';
 import type { ItemId } from '../types';
 import type { RenderState } from './types';
@@ -52,6 +69,10 @@ import type { RenderState } from './types';
 export class WorldView {
   readonly millRig: THREE.Group;
   readonly bakeryRig: THREE.Group;
+  readonly oilRig: THREE.Group;
+  readonly brewRig: THREE.Group;
+  readonly shopRig: THREE.Group;
+  readonly exportRig: THREE.Group;
   readonly siloRig: THREE.Group;
   readonly cashPadRig: THREE.Group;
   readonly officeRig: THREE.Group;
@@ -59,27 +80,52 @@ export class WorldView {
   readonly marketStallRig: THREE.Group;
   readonly scenicMill: THREE.Group;
   readonly cropMeshes = new Map<string, THREE.InstancedMesh>();
+  readonly sproutMeshes = new Map<string, THREE.InstancedMesh>();
   readonly fieldPlots = new Map<string, THREE.Mesh>();
+  readonly landPlots = new Map<string, THREE.Mesh>();
   readonly decorGroup = new THREE.Group();
   private millInPad: THREE.Mesh;
   private millOutPad: THREE.Mesh;
   private bakeryInPad: THREE.Mesh;
   private bakeryOutPad: THREE.Mesh;
+  private oilInPad: THREE.Mesh;
+  private oilOutPad: THREE.Mesh;
+  private brewInPad: THREE.Mesh;
+  private brewOutPad: THREE.Mesh;
+  private shopInPad: THREE.Mesh;
+  private exportInPad: THREE.Mesh;
   private millInLabel: THREE.Sprite;
   private millOutLabel: THREE.Sprite;
   private bakeryInLabel: THREE.Sprite;
   private bakeryOutLabel: THREE.Sprite;
+  private oilInLabel: THREE.Sprite;
+  private oilOutLabel: THREE.Sprite;
+  private brewInLabel: THREE.Sprite;
+  private brewOutLabel: THREE.Sprite;
+  private shopInLabel: THREE.Sprite;
+  private exportInLabel: THREE.Sprite;
   private millInCrate: THREE.Group;
   private millOutCrate: THREE.Group;
   private bakeryInCrate: THREE.Group;
   private bakeryOutCrate: THREE.Group;
+  private oilInCrate: THREE.Group;
+  private oilOutCrate: THREE.Group;
+  private brewInCrate: THREE.Group;
+  private brewOutCrate: THREE.Group;
+  private shopCrate: THREE.Group;
+  private exportCrate: THREE.Group;
   private knownUnlocks = new Set<string>();
   private popScale = new Map<string, number>();
+  private soilMats = new Map<string, THREE.MeshLambertMaterial>();
 
   constructor(scene: THREE.Scene) {
     this.buildTerrain(scene);
     this.millRig = makeMill();
     this.bakeryRig = makeBakery();
+    this.oilRig = makeOilPress();
+    this.brewRig = makeBrewery();
+    this.shopRig = makeFarmShop();
+    this.exportRig = makeExportTerminal();
     this.siloRig = makeSilo();
     this.cashPadRig = makeCashPad();
     this.officeRig = makeOffice();
@@ -89,6 +135,10 @@ export class WorldView {
     scene.add(
       this.millRig,
       this.bakeryRig,
+      this.oilRig,
+      this.brewRig,
+      this.shopRig,
+      this.exportRig,
       this.siloRig,
       this.cashPadRig,
       this.officeRig,
@@ -101,24 +151,65 @@ export class WorldView {
     this.millOutPad = makeStationPad(0xf3efe2);
     this.bakeryInPad = makeStationPad(0xf4ead0);
     this.bakeryOutPad = makeStationPad(0xc9843a);
+    this.oilInPad = makeStationPad(0xffe14a);
+    this.oilOutPad = makeStationPad(0xe0b43a);
+    this.brewInPad = makeStationPad(0xd9c27a);
+    this.brewOutPad = makeStationPad(0xc47a28);
+    this.shopInPad = makeStationPad(0xd9a441);
+    this.exportInPad = makeStationPad(0x4d6a88);
     this.millInLabel = makeStationLabel('Jätä vehnä');
     this.millOutLabel = makeStationLabel('Ota jauhot');
     this.bakeryInLabel = makeStationLabel('Jätä jauhot');
     this.bakeryOutLabel = makeStationLabel('Ota leivät');
+    this.oilInLabel = makeStationLabel('Jätä rypsi');
+    this.oilOutLabel = makeStationLabel('Ota öljyt');
+    this.brewInLabel = makeStationLabel('Jätä ohra');
+    this.brewOutLabel = makeStationLabel('Ota juomat');
+    this.shopInLabel = makeStationLabel('Tuo kauppaan');
+    this.exportInLabel = makeStationLabel('Vientilaituri');
     this.millInCrate = makeStationCrate();
     this.millOutCrate = makeStationCrate();
     this.bakeryInCrate = makeStationCrate();
     this.bakeryOutCrate = makeStationCrate();
-    scene.add(this.millInCrate, this.millOutCrate, this.bakeryInCrate, this.bakeryOutCrate);
+    this.oilInCrate = makeStationCrate();
+    this.oilOutCrate = makeStationCrate();
+    this.brewInCrate = makeStationCrate();
+    this.brewOutCrate = makeStationCrate();
+    this.shopCrate = makeStationCrate();
+    this.exportCrate = makeStationCrate();
+    scene.add(
+      this.millInCrate,
+      this.millOutCrate,
+      this.bakeryInCrate,
+      this.bakeryOutCrate,
+      this.oilInCrate,
+      this.oilOutCrate,
+      this.brewInCrate,
+      this.brewOutCrate,
+      this.shopCrate,
+      this.exportCrate,
+    );
     scene.add(
       this.millInPad,
       this.millOutPad,
       this.bakeryInPad,
       this.bakeryOutPad,
+      this.oilInPad,
+      this.oilOutPad,
+      this.brewInPad,
+      this.brewOutPad,
+      this.shopInPad,
+      this.exportInPad,
       this.millInLabel,
       this.millOutLabel,
       this.bakeryInLabel,
       this.bakeryOutLabel,
+      this.oilInLabel,
+      this.oilOutLabel,
+      this.brewInLabel,
+      this.brewOutLabel,
+      this.shopInLabel,
+      this.exportInLabel,
     );
     this.placeBuildings(scene);
   }
@@ -126,42 +217,97 @@ export class WorldView {
   sync(state: RenderState): void {
     for (const field of state.fields) {
       const plot = this.fieldPlots.get(field.id);
-      if (plot) plot.material = field.unlocked ? MAT.dirtDark : MAT.grassDark;
+      if (!plot) continue;
+      if (field.unlocked) {
+        const mat = this.soilMats.get(field.id);
+        if (mat) plot.material = mat;
+      } else {
+        plot.material = MAT.grassDark;
+      }
+    }
+    for (const zone of LAND_ZONES) {
+      const plot = this.landPlots.get(zone.id);
+      if (!plot) continue;
+      const open =
+        zone.id === 'lansi'
+          ? state.landWest
+          : zone.id === 'etela'
+            ? state.landSouth
+            : zone.id === 'vienti'
+              ? state.landExport
+              : state.oilUnlocked || state.brewUnlocked;
+      plot.visible = true;
+      plot.material = open ? MAT.dirt : MAT.grassDark;
     }
     this.millRig.visible = true;
     this.bakeryRig.visible = true;
     this.siloRig.visible = state.siloUnlocked;
-    this.millRig.traverse((o) => {
-      if (o instanceof THREE.Mesh) o.material = state.millUnlocked ? (o.material as THREE.Material) : MAT.mill;
-    });
     setGhost(this.millRig, !state.millUnlocked);
     setGhost(this.bakeryRig, !state.bakeryUnlocked);
-    this.millInPad.visible = state.millUnlocked;
-    this.millOutPad.visible = state.millUnlocked;
-    this.millInLabel.visible = state.millUnlocked;
-    this.millOutLabel.visible = state.millUnlocked;
-    this.bakeryInPad.visible = state.bakeryUnlocked;
-    this.bakeryOutPad.visible = state.bakeryUnlocked;
-    this.bakeryInLabel.visible = state.bakeryUnlocked;
-    this.bakeryOutLabel.visible = state.bakeryUnlocked;
-    this.millInCrate.visible = state.millUnlocked;
-    this.millOutCrate.visible = state.millUnlocked;
-    this.bakeryInCrate.visible = state.bakeryUnlocked;
-    this.bakeryOutCrate.visible = state.bakeryUnlocked;
+    setGhost(this.oilRig, !state.oilUnlocked);
+    setGhost(this.brewRig, !state.brewUnlocked);
+    setGhost(this.shopRig, !state.shopUnlocked);
+    setGhost(this.exportRig, !state.exportUnlocked);
+    setBuildingLevelVisual(this.millRig, state.millLevel);
+    setBuildingLevelVisual(this.bakeryRig, state.bakeryLevel);
+    setBuildingLevelVisual(this.oilRig, state.oilLevel);
+    setBuildingLevelVisual(this.brewRig, state.brewLevel);
+    setBuildingLevelVisual(this.shopRig, state.shopLevel);
+    setBuildingLevelVisual(this.exportRig, state.exportLevel);
+    this.setStationVisible(state.millUnlocked, this.millInPad, this.millOutPad, this.millInLabel, this.millOutLabel, this.millInCrate, this.millOutCrate);
+    this.setStationVisible(
+      state.bakeryUnlocked,
+      this.bakeryInPad,
+      this.bakeryOutPad,
+      this.bakeryInLabel,
+      this.bakeryOutLabel,
+      this.bakeryInCrate,
+      this.bakeryOutCrate,
+    );
+    this.setStationVisible(state.oilUnlocked, this.oilInPad, this.oilOutPad, this.oilInLabel, this.oilOutLabel, this.oilInCrate, this.oilOutCrate);
+    this.setStationVisible(
+      state.brewUnlocked,
+      this.brewInPad,
+      this.brewOutPad,
+      this.brewInLabel,
+      this.brewOutLabel,
+      this.brewInCrate,
+      this.brewOutCrate,
+    );
+    this.shopInPad.visible = state.shopUnlocked;
+    this.shopInLabel.visible = state.shopUnlocked;
+    this.shopCrate.visible = state.shopUnlocked;
+    this.exportInPad.visible = state.exportUnlocked;
+    this.exportInLabel.visible = state.exportUnlocked;
+    this.exportCrate.visible = state.exportUnlocked;
     this.updateDropStacks(state);
     if (state.millUnlocked) {
-      updateLabelSprite(this.millInLabel, 'Jätä vehnä', `${state.millInput}`);
+      updateLabelSprite(this.millInLabel, 'Jätä vilja', `${state.millInput}`);
       updateLabelSprite(this.millOutLabel, 'Ota jauhot', `${state.millOutput}`);
     }
     if (state.bakeryUnlocked) {
       updateLabelSprite(this.bakeryInLabel, 'Jätä jauhot', `${state.bakeryInput}`);
       updateLabelSprite(this.bakeryOutLabel, 'Ota leivät', `${state.bakeryOutput}`);
     }
+    if (state.oilUnlocked) {
+      updateLabelSprite(this.oilInLabel, 'Jätä siemenet', `${state.oilInput}`);
+      updateLabelSprite(this.oilOutLabel, 'Ota öljyt', `${state.oilOutput}`);
+    }
+    if (state.brewUnlocked) {
+      updateLabelSprite(this.brewInLabel, 'Jätä vilja', `${state.brewInput}`);
+      updateLabelSprite(this.brewOutLabel, 'Ota juomat', `${state.brewOutput}`);
+    }
+    if (state.shopUnlocked) updateLabelSprite(this.shopInLabel, 'Tuo kauppaan', `${state.shopStock}`);
+    if (state.exportUnlocked) updateLabelSprite(this.exportInLabel, 'Vientilaituri', state.exportLabel || 'Sopimus');
 
     const unlockIds = [
       ...state.fields.filter((f) => f.unlocked).map((f) => f.id),
       ...(state.millUnlocked ? ['mill'] : []),
       ...(state.bakeryUnlocked ? ['bakery'] : []),
+      ...(state.oilUnlocked ? ['oilpress'] : []),
+      ...(state.brewUnlocked ? ['brewery'] : []),
+      ...(state.shopUnlocked ? ['shop'] : []),
+      ...(state.exportUnlocked ? ['export'] : []),
       ...(state.siloUnlocked ? ['silo'] : []),
       ...state.machines.map((m) => m.kind),
       ...state.workers.map((w) => `w${w.id}`),
@@ -188,6 +334,10 @@ export class WorldView {
     }
     this.millRig.scale.setScalar(this.advancePop('mill', state.dt) * (state.millUnlocked ? 1 : 0.92));
     this.bakeryRig.scale.setScalar(this.advancePop('bakery', state.dt) * (state.bakeryUnlocked ? 1 : 0.92));
+    this.oilRig.scale.setScalar(this.advancePop('oilpress', state.dt) * (state.oilUnlocked ? 1 : 0.92));
+    this.brewRig.scale.setScalar(this.advancePop('brewery', state.dt) * (state.brewUnlocked ? 1 : 0.92));
+    this.shopRig.scale.setScalar(this.advancePop('shop', state.dt) * (state.shopUnlocked ? 1 : 0.92));
+    this.exportRig.scale.setScalar(this.advancePop('export', state.dt) * (state.exportUnlocked ? 1 : 0.92));
     this.siloRig.scale.setScalar(state.siloUnlocked ? this.advancePop('silo', state.dt) : 0.001);
     for (const field of state.fields) {
       const plot = this.fieldPlots.get(field.id);
@@ -204,6 +354,23 @@ export class WorldView {
     if (next >= 1.12) this.popScale.delete(id);
     else this.popScale.set(id, next);
     return Math.max(0.05, squash);
+  }
+
+  private setStationVisible(
+    on: boolean,
+    inPad: THREE.Mesh,
+    outPad: THREE.Mesh,
+    inLabel: THREE.Sprite,
+    outLabel: THREE.Sprite,
+    inCrate: THREE.Group,
+    outCrate: THREE.Group,
+  ): void {
+    inPad.visible = on;
+    outPad.visible = on;
+    inLabel.visible = on;
+    outLabel.visible = on;
+    inCrate.visible = on;
+    outCrate.visible = on;
   }
 
   private buildTerrain(scene: THREE.Scene): void {
@@ -223,6 +390,14 @@ export class WorldView {
       [430, 500, 980, 70],
       [500, 860, 980, 54],
       [860, 1140, 180, 140],
+      [80, 640, 520, 54],
+      [300, 640, 54, 520],
+      [1680, 500, 54, 620],
+      [1680, 700, 420, 54],
+      [1980, 418, 54, 200],
+      [860, 1460, 180, 180],
+      [700, 1500, 760, 54],
+      [2100, 760, 54, 320],
     ];
     for (const [x, y, w, h] of paths) {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w * WORLD_SCALE, 0.04, h * WORLD_SCALE), pathMat);
@@ -231,12 +406,26 @@ export class WorldView {
       scene.add(mesh);
     }
 
+    for (const zone of LAND_ZONES) {
+      const plot = new THREE.Mesh(
+        new THREE.BoxGeometry(zone.w * WORLD_SCALE, 0.03, zone.h * WORLD_SCALE),
+        MAT.grassDark,
+      );
+      plot.position.set(wx(zone.x + zone.w / 2), 0.015, wz(zone.y + zone.h / 2));
+      plot.receiveShadow = true;
+      scene.add(plot);
+      this.landPlots.set(zone.id, plot);
+    }
+
     scene.add(this.decorGroup);
     const spots: [number, number, 'tree' | 'bush' | 'rock'][] = [];
-    for (let i = 0; i < 46; i++) {
+    for (let i = 0; i < 62; i++) {
       const x = 80 + ((i * 173) % (WORLD.w - 160));
       const y = 80 + ((i * 119) % (WORLD.h - 160));
       if (x > 620 && x < 1560 && y > 220 && y < 1500) continue;
+      if (x > 160 && x < 500 && y > 660 && y < 980) continue;
+      if (x > 1680 && x < 2400 && y > 250 && y < 1200) continue;
+      if (x > 680 && x < 1460 && y > 1520 && y < 1840) continue;
       spots.push([x, y, i % 5 === 0 ? 'rock' : i % 3 === 0 ? 'bush' : 'tree']);
     }
     spots.forEach(([x, y, kind], i) => {
@@ -255,6 +444,10 @@ export class WorldView {
     this.scenicMill.position.set(wx(760), 0, wz(268));
     this.millRig.position.set(wx(MILL.x + MILL.w / 2), 0, wz(MILL.y + MILL.h / 2));
     this.bakeryRig.position.set(wx(BAKERY.x + BAKERY.w / 2), 0, wz(BAKERY.y + BAKERY.h / 2));
+    this.oilRig.position.set(wx(OILPRESS.x + OILPRESS.w / 2), 0, wz(OILPRESS.y + OILPRESS.h / 2));
+    this.brewRig.position.set(wx(BREWERY.x + BREWERY.w / 2), 0, wz(BREWERY.y + BREWERY.h / 2));
+    this.shopRig.position.set(wx(SHOP.x + SHOP.w / 2), 0, wz(SHOP.y + SHOP.h / 2));
+    this.exportRig.position.set(wx(EXPORT.x + EXPORT.w / 2), 0, wz(EXPORT.y + EXPORT.h / 2));
     this.siloRig.position.set(wx(SILO.x + SILO.w / 2), 0, wz(SILO.y + SILO.h / 2));
     this.cashPadRig.position.set(wx(CASH_PAD.x + CASH_PAD.w / 2), 0, wz(CASH_PAD.y + CASH_PAD.h / 2));
     this.marketStallRig.position.set(wx(MARKET_STALL.x), 0, wz(MARKET_STALL.y));
@@ -275,33 +468,56 @@ export class WorldView {
     workshopLabel.position.set(wx(WORKSHOP_PAD.x), 1.35, wz(WORKSHOP_PAD.y));
     scene.add(workshopPad, workshopLabel);
 
+    const licensePad = makeStationPad(0x6b4a32);
+    licensePad.scale.set(1.4, 1, 1.2);
+    licensePad.position.set(wx(LICENSE_PAD.x), 0.05, wz(LICENSE_PAD.y));
+    const licenseLabel = makeStationLabel('Liiketoiminta');
+    licenseLabel.position.set(wx(LICENSE_PAD.x), 1.35, wz(LICENSE_PAD.y));
+    scene.add(licensePad, licenseLabel);
+
     this.placeStation(this.millInPad, this.millInLabel, MILL_IN);
     this.placeStation(this.millOutPad, this.millOutLabel, MILL_OUT);
     this.placeStation(this.bakeryInPad, this.bakeryInLabel, BAKERY_IN);
     this.placeStation(this.bakeryOutPad, this.bakeryOutLabel, BAKERY_OUT);
+    this.placeStation(this.oilInPad, this.oilInLabel, OIL_IN);
+    this.placeStation(this.oilOutPad, this.oilOutLabel, OIL_OUT);
+    this.placeStation(this.brewInPad, this.brewInLabel, BREW_IN);
+    this.placeStation(this.brewOutPad, this.brewOutLabel, BREW_OUT);
+    this.placeStation(this.shopInPad, this.shopInLabel, SHOP_IN);
+    this.placeStation(this.exportInPad, this.exportInLabel, EXPORT_IN);
     this.placeCrate(this.millInCrate, MILL_IN);
     this.placeCrate(this.millOutCrate, MILL_OUT);
     this.placeCrate(this.bakeryInCrate, BAKERY_IN);
     this.placeCrate(this.bakeryOutCrate, BAKERY_OUT);
+    this.placeCrate(this.oilInCrate, OIL_IN);
+    this.placeCrate(this.oilOutCrate, OIL_OUT);
+    this.placeCrate(this.brewInCrate, BREW_IN);
+    this.placeCrate(this.brewOutCrate, BREW_OUT);
+    this.placeCrate(this.shopCrate, SHOP_IN);
+    this.placeCrate(this.exportCrate, EXPORT_IN);
 
     const sell = makeStationPad(0xf0c43a);
     sell.scale.set(SELL_ZONE.w / 90, 1, SELL_ZONE.h / 54);
     sell.position.set(wx(SELL_ZONE.x + SELL_ZONE.w / 2), 0.05, wz(SELL_ZONE.y + SELL_ZONE.h / 2));
     scene.add(sell);
 
+    const sproutGeo = sproutGeometry();
     for (const def of FIELD_DEFS) {
+      const soil = new THREE.MeshLambertMaterial({ color: CROPS[def.crop].soil, flatShading: true });
+      this.soilMats.set(def.id, soil);
       const plot = new THREE.Mesh(
         new THREE.BoxGeometry(def.w * WORLD_SCALE, 0.06, def.h * WORLD_SCALE),
-        def.startUnlocked ? MAT.dirtDark : MAT.grassDark,
+        def.startUnlocked ? soil : MAT.grassDark,
       );
       plot.position.set(wx(def.x + def.w / 2), 0.03, wz(def.y + def.h / 2));
       plot.receiveShadow = true;
       scene.add(plot);
       this.fieldPlots.set(def.id, plot);
       this.addFieldFence(scene, def.x, def.y, def.w, def.h);
+      if (def.crop === 'mansikka') this.addBerryRows(scene, def.x, def.y, def.w, def.h);
 
-      const geo = cropGeometry();
-      const mat = new THREE.MeshLambertMaterial({ color: CROPS[def.crop].head, flatShading: true });
+      const geo = cropGeometryFor(def.crop);
+      const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
       const crops = new THREE.InstancedMesh(geo, mat, 180);
       crops.castShadow = true;
       crops.receiveShadow = true;
@@ -310,6 +526,26 @@ export class WorldView {
       crops.count = 0;
       scene.add(crops);
       this.cropMeshes.set(def.id, crops);
+
+      const sproutMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+      const sprouts = new THREE.InstancedMesh(sproutGeo, sproutMat, 180);
+      sprouts.frustumCulled = false;
+      sprouts.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+      sprouts.count = 0;
+      scene.add(sprouts);
+      this.sproutMeshes.set(def.id, sprouts);
+    }
+  }
+
+  private addBerryRows(scene: THREE.Scene, x: number, y: number, w: number, h: number): void {
+    for (let gy = y + 28; gy < y + h - 16; gy += 28) {
+      const ridge = new THREE.Mesh(
+        new THREE.BoxGeometry((w - 24) * WORLD_SCALE, 0.08, 0.42),
+        new THREE.MeshLambertMaterial({ color: 0x2a180e, flatShading: true }),
+      );
+      ridge.position.set(wx(x + w / 2), 0.08, wz(gy));
+      ridge.receiveShadow = true;
+      scene.add(ridge);
     }
   }
 
@@ -344,6 +580,12 @@ export class WorldView {
     this.rebuildCountStack(this.millOutCrate.getObjectByName('dropStack') as THREE.Group, 'jauho', state.millOutput);
     this.rebuildCountStack(this.bakeryInCrate.getObjectByName('dropStack') as THREE.Group, 'jauho', state.bakeryInput);
     this.rebuildCountStack(this.bakeryOutCrate.getObjectByName('dropStack') as THREE.Group, 'leipa', state.bakeryOutput);
+    this.rebuildCountStack(this.oilInCrate.getObjectByName('dropStack') as THREE.Group, 'rypsi', state.oilInput);
+    this.rebuildCountStack(this.oilOutCrate.getObjectByName('dropStack') as THREE.Group, 'oljy', state.oilOutput);
+    this.rebuildCountStack(this.brewInCrate.getObjectByName('dropStack') as THREE.Group, 'ohra', state.brewInput);
+    this.rebuildCountStack(this.brewOutCrate.getObjectByName('dropStack') as THREE.Group, 'tilajuoma', state.brewOutput);
+    this.rebuildItemStack(this.shopCrate.getObjectByName('dropStack') as THREE.Group, state.shopGoods, 16);
+    this.rebuildItemStack(this.exportCrate.getObjectByName('dropStack') as THREE.Group, state.exportGoods, 16);
   }
 
   private rebuildCountStack(group: THREE.Group | undefined, item: ItemId, count: number): void {

@@ -39,20 +39,27 @@
             <span class="chip-ico">⌂</span>
             <span id="hud-level">Taso 1</span>
           </div>
+          <div class="chip" id="chip-stars" title="Tila-tähdet">
+            <span class="chip-ico">★</span>
+            <span id="hud-stars">0</span>
+          </div>
         </div>
         <div class="hud-row hud-actions">
           <button type="button" id="btn-mute" class="icon-btn" aria-label="Mykistä äänet">Ääni</button>
           <button type="button" id="btn-upgrades" class="text-btn">Päivitykset</button>
+          <button type="button" id="btn-licenses" class="text-btn">Liike</button>
           <button type="button" id="btn-settings" class="icon-btn" aria-label="Asetukset">⚙</button>
         </div>
       </header>
+
+      <div id="goal-banner">Seuraava tavoite: Kerää vehnää</div>
 
       <div id="rush-banner" hidden>
         <strong id="rush-text">Kiiretilaus!</strong>
         <div class="rush-track"><div id="rush-fill"></div></div>
       </div>
 
-      <p id="hint">Kerää vilja · Pinon myyntiin · Asiakkaat ostavat · Hae rahat Raha-alueelta · Vie tilitoimistoon</p>
+      <p id="hint">Kerää sato · Myy torilla · Hae kassa · Vie tilitoimistoon · Avaa uusia peltoja</p>
 
       <div id="joystick" hidden>
         <div class="joy-base"></div>
@@ -64,6 +71,14 @@
           <h2 id="upg-title">Työkalupaja / Varusteet</h2>
           <div id="upgrade-list"></div>
           <button type="button" class="close-btn" data-close="modal-upgrades">Sulje</button>
+        </div>
+      </div>
+
+      <div id="modal-licenses" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="lic-title">
+          <h2 id="lic-title">Liiketoimintalisenssit</h2>
+          <div id="license-list"></div>
+          <button type="button" class="close-btn" data-close="modal-licenses">Sulje</button>
         </div>
       </div>
 
