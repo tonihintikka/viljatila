@@ -21,6 +21,8 @@ export interface RenderState {
   machines: Machine[];
   buyers: Buyer[];
   marketStock: number;
+  marketGoods: import('../types').ItemId[];
+  capacityLevel: number;
   fields: Field[];
   pads: UnlockPad[];
   particles: Particle[];

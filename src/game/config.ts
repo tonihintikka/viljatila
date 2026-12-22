@@ -15,6 +15,8 @@ export const MACHINE_SERVICE_SECONDS = 0.8;
 export const WORKER_TIRED_CYCLES = 5;
 export const RUSH_ORDER_AMOUNT = 12;
 export const RUSH_ORDER_SECONDS = 28;
+export const MARKET_STACK_CAP = 48;
+export const STATION_STACK_CAP = 40;
 
 export function wx(x: number): number {
   return x * WORLD_SCALE;
@@ -47,15 +49,35 @@ export const ITEMS: Record<ItemId, ItemDef> = {
   leipa: { id: 'leipa', name: 'Leipä', value: 18, color: '#c9843a' },
 };
 
-export const TOOL_NAMES = ['Sirppi', 'Viikate', 'Teräsviikate', 'Moottorileikkuri'] as const;
+export const TOOL_NAMES = [
+  'Sirppi',
+  'Sirppi',
+  'Pitkä viikate',
+  'Kaksoisviikatteet',
+  'Myrskyviikate',
+  'Myrskyviikate',
+  'Myrskyviikate',
+] as const;
+
+export const BACKPACK_NAMES = [
+  'Kangaspussi',
+  'Nahkareppu',
+  'Nahkareppu',
+  'Vahvistettu farmirinkka',
+  'Vahvistettu farmirinkka',
+  'Suurrinkka',
+  'Suurrinkka',
+  'Kultareunainen mestaririnkka',
+  'Kultareunainen mestaririnkka',
+] as const;
 
 export const UPGRADE_INFO: Record<
   UpgradeId,
   { name: string; blurb: string; baseCost: number; max: number }
 > = {
-  capacity: { name: 'Kantokyky', blurb: ' enemmän säkkejä selkään', baseCost: 28, max: 8 },
+  capacity: { name: 'Reppu (Kantokyky)', blurb: ' isompi reppu ja enemmän säkkejä selkään', baseCost: 28, max: 8 },
   speed: { name: 'Juoksunopeus', blurb: ' johtaja liikkuu rivakammin', baseCost: 26, max: 8 },
-  harvest: { name: 'Välineet', blurb: ' parempi korjuuväline ja laajempi kaari', baseCost: 32, max: 3 },
+  harvest: { name: 'Välineet', blurb: ' parempi korjuuväline ja laajempi kaari', baseCost: 32, max: 6 },
   workerSpeed: { name: 'Työntekijöiden nopeus', blurb: ' rengit ja kantajat kiiruhtavat', baseCost: 40, max: 8 },
 };
 
@@ -69,7 +91,41 @@ export function toolNameFor(level: number): string {
 }
 
 export function nextToolName(level: number): string {
-  return toolNameFor(Math.min(TOOL_NAMES.length - 1, level + 1));
+  const current = toolNameFor(level);
+  for (let i = Math.floor(level) + 1; i < TOOL_NAMES.length; i++) {
+    if (TOOL_NAMES[i] !== current) return TOOL_NAMES[i];
+  }
+  return current;
+}
+
+export function backpackNameFor(level: number): string {
+  const idx = Math.max(0, Math.min(BACKPACK_NAMES.length - 1, Math.floor(level)));
+  return BACKPACK_NAMES[idx];
+}
+
+export function nextBackpackName(level: number): string {
+  const current = backpackNameFor(level);
+  for (let i = Math.floor(level) + 1; i < BACKPACK_NAMES.length; i++) {
+    if (BACKPACK_NAMES[i] !== current) return BACKPACK_NAMES[i];
+  }
+  return current;
+}
+
+export function backpackTier(level: number): number {
+  const n = Math.max(0, Math.floor(level));
+  if (n <= 0) return 0;
+  if (n <= 2) return 1;
+  if (n <= 4) return 2;
+  if (n <= 6) return 3;
+  return 4;
+}
+
+export function toolTier(level: number): number {
+  const n = Math.max(0, Math.floor(level));
+  if (n <= 1) return 0;
+  if (n === 2) return 1;
+  if (n === 3) return 2;
+  return 3;
 }
 
 export function capacityFor(level: number, silo: boolean): number {
@@ -81,11 +137,27 @@ export function speedFor(level: number): number {
 }
 
 export function harvestRadiusFor(level: number): number {
-  return 24 + level * 6;
+  const tier = toolTier(level);
+  if (tier <= 0) return 24 + level * 3;
+  if (tier === 1) return 38;
+  if (tier === 2) return 56;
+  return 74 + Math.max(0, level - 4) * 4;
 }
 
 export function harvestIntervalFor(level: number): number {
-  return Math.max(0.07, 0.28 - level * 0.045);
+  const tier = toolTier(level);
+  if (tier <= 0) return Math.max(0.16, 0.28 - level * 0.04);
+  if (tier === 1) return 0.16;
+  if (tier === 2) return 0.11;
+  return Math.max(0.06, 0.09 - Math.max(0, level - 4) * 0.01);
+}
+
+export function harvestCutsFor(level: number): number {
+  const tier = toolTier(level);
+  if (tier <= 0) return 1;
+  if (tier === 1) return 2;
+  if (tier === 2) return 5;
+  return 8 + Math.max(0, level - 4);
 }
 
 export function workerSpeedFor(level: number): number {
@@ -93,9 +165,10 @@ export function workerSpeedFor(level: number): number {
 }
 
 export const BARN = { x: 900, y: 250, w: 200, h: 150 };
-export const SELL_ZONE = { x: 860, y: 410, w: 180, h: 78 };
-export const CASH_PAD = { x: 868, y: 498, w: 164, h: 100 };
-export const CASH_PICKUP_RADIUS = 72;
+export const SELL_ZONE = { x: 860, y: 410, w: 180, h: 72 };
+export const CASH_PAD = { x: 868, y: 528, w: 164, h: 92 };
+export const CASH_PICKUP_RADIUS = 46;
+export const MARKET_STALL = { x: 950, y: 448 };
 export const ROAD = { x: 40, y: 392, w: 2020, h: 52 };
 export const MARKET_STAND = { x: 1008, y: 448 };
 export const LOADING_BAY = { x: 1124, y: 418 };

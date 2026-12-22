@@ -2,7 +2,7 @@
 
 Mobiilipeukalolla ohjattava viljan keräys- ja maatilapeli (PWA). Tyylitelty low-poly 3D-maatila Three.js/WebGL2-näkymällä.
 
-Ohjaa johtajaa virtuaalisella peukalotikulla, korjaa kypsää viljaa aluksi sirpillä, myy sato Viljavarastolla, hae rahat Kassalta ja talleta ne Tilitoimistoon. Päivitä ensin Työkalupajassa välineet, kantokyky ja juoksunopeus, palkkaa sitten henkilökuntaa ja avaa uusia peltoja, myllyn, leipomon ja koneita. Johtaja pitää tilan käynnissä: herätä väsyneet työntekijät, huolla koneet ja hoida kiiretilaukset.
+Ohjaa johtajaa virtuaalisella peukalotikulla, korjaa kypsää viljaa aluksi sirpillä, pinoa sato myyntikojulle, odota että asiakkaat ostavat, hae rahat Raha-alueelta ja talleta ne Tilitoimistoon. Päivitä Työkalupajassa Reppu, Välineet ja juoksunopeus, palkkaa sitten henkilökuntaa ja avaa uusia peltoja, myllyn, leipomon ja koneita. Johtaja pitää tilan käynnissä: herätä väsyneet työntekijät, huolla koneet ja hoida kiiretilaukset.
 
 ## Kehitys
 

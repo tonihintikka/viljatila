@@ -225,6 +225,7 @@ export interface SaveData {
   lastSave: number;
   player: Vec2;
   carry: ItemId[];
+  marketStock: ItemId[];
   tutorialDone: boolean;
 }
 

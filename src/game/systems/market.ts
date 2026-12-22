@@ -2,6 +2,7 @@ import { CASH_PAD, LOADING_BAY, MARKET_STAND, ROAD_LEFT, ROAD_RIGHT } from '../c
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Buyer, BuyerKind } from '../types';
+import { itemValue } from './economy';
 import { burst, spawnFly } from './fx';
 import { farmLevel } from './progression';
 import { addCashToPile } from './treasury';
@@ -11,18 +12,21 @@ export function updateMarket(state: GameState, dt: number): void {
   state.customerCd -= dt;
   state.vanCd -= dt;
   state.truckCd -= dt;
+  const stock = state.marketStock.length;
+  const customers = state.buyers.filter((b) => b.kind === 'asiakas').length;
   const busyVehicle = state.buyers.some((b) => b.kind !== 'asiakas');
-  if (state.customerCd <= 0 && state.buyers.filter((b) => b.kind === 'asiakas').length < 3) {
+  const customerCap = stock >= 10 ? 5 : stock > 0 ? 4 : 2;
+  if (state.customerCd <= 0 && customers < customerCap) {
     spawnBuyer(state, 'asiakas');
-    state.customerCd = state.marketStock.length > 0 ? 1.5 : 3.4;
+    state.customerCd = stock > 0 ? 0.55 : 2.6;
   }
   if (!busyVehicle && vanUnlocked(state) && state.vanCd <= 0) {
     spawnBuyer(state, 'pakettiauto');
-    state.vanCd = 9.5;
+    state.vanCd = stock > 4 ? 6.2 : 9.5;
   }
   if (!busyVehicle && truckUnlocked(state) && state.truckCd <= 0) {
     spawnBuyer(state, 'kuormaauto');
-    state.truckCd = 13;
+    state.truckCd = stock > 6 ? 8.5 : 13;
   }
 
   for (const buyer of state.buyers) {
@@ -30,18 +34,21 @@ export function updateMarket(state: GameState, dt: number): void {
     const dx = target.x - buyer.x;
     const dy = target.y - buyer.y;
     const d = Math.hypot(dx, dy);
-    const speed = buyer.kind === 'asiakas' ? 128 : buyer.kind === 'pakettiauto' ? 168 : 142;
+    const speed = buyer.kind === 'asiakas' ? 148 : buyer.kind === 'pakettiauto' ? 176 : 150;
     if (d > 6) {
       buyer.facing = Math.atan2(dy, dx);
       buyer.x += (dx / d) * speed * dt;
       buyer.y += (dy / d) * speed * dt;
     } else if (buyer.phase === 'arrive') {
       buyer.phase = 'buy';
-      buyer.wait = buyer.kind === 'asiakas' ? 0.45 : 0.9;
+      buyer.wait = buyer.kind === 'asiakas' ? 0.22 : 0.48;
     } else if (buyer.phase === 'buy') {
       if (buyer.rush && state.rush.active) {
-        buyer.wait = 0.4;
+        buyer.wait = 0.28;
         continue;
+      }
+      if (state.marketStock.length === 0) {
+        buyer.wait = Math.min(buyer.wait, 0.18);
       }
       buyer.wait -= dt;
       if (buyer.wait <= 0) {
@@ -57,7 +64,6 @@ export function updateMarket(state: GameState, dt: number): void {
     const exit = buyer.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
     return dist(buyer.x, buyer.y, exit.x, exit.y) > 18;
   });
-  state.marketStock = state.marketStock.filter((good) => good.age < 2.4);
 }
 
 function buyerTarget(buyer: Buyer): { x: number; y: number } {
@@ -69,22 +75,26 @@ function buyerTarget(buyer: Buyer): { x: number; y: number } {
 function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
   const take = buyer.kind === 'kuormaauto' ? 8 : buyer.kind === 'pakettiauto' ? 5 : 1;
   let loaded = 0;
+  let payout = 0;
   while (loaded < take && state.marketStock.length > 0) {
-    state.marketStock.shift();
+    const good = state.marketStock.shift();
+    if (!good) break;
+    payout += itemValue(state, good.item);
     loaded += 1;
   }
   const bonusRate = buyer.kind === 'kuormaauto' ? 0.45 : buyer.kind === 'pakettiauto' ? 0.25 : 0;
-  if (bonusRate > 0) {
-    const bonus = Math.max(2, Math.round((loaded || take) * 2 * bonusRate * 4));
-    addCashToPile(state, bonus);
-    spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, 0.4, 28);
-    burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, '#2fbf5a', 10, 'coin');
-    state.floaters.push({ x: buyer.x, y: buyer.y - 30, text: `+${bonus} €`, life: 1, color: '#9dffb0' });
-  } else {
-    spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, 0.32, 20);
-    burst(state, buyer.x, buyer.y, '#2fbf5a', 4, 'coin');
+  if (bonusRate > 0 && loaded > 0) {
+    payout += Math.max(2, Math.round(loaded * 2 * bonusRate * 4));
   }
-  state.audio.stack('cash');
+  if (payout > 0) {
+    addCashToPile(state, payout);
+    spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, 0.36, 26);
+    burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, '#2fbf5a', loaded > 1 ? 10 : 6, 'coin');
+    state.floaters.push({ x: buyer.x, y: buyer.y - 30, text: `+${payout} €`, life: 1, color: '#9dffb0' });
+    state.audio.stack('cash');
+  } else if (loaded === 0) {
+    spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, 0.28, 16);
+  }
 }
 
 export function spawnBuyer(state: GameState, kind: BuyerKind, rush = false): void {

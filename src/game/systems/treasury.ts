@@ -20,10 +20,8 @@ export function cashPileNearlyFull(state: GameState): boolean {
 export function addCashToPile(state: GameState, amount: number): number {
   const clean = Math.max(0, Math.floor(amount));
   if (clean <= 0) return 0;
-  const room = Math.max(0, CASH_PILE_CAP - state.cashPile);
-  const added = Math.min(room, clean);
-  state.cashPile += added;
-  return added;
+  state.cashPile += clean;
+  return clean;
 }
 
 export function spendableCash(state: GameState): number {
@@ -54,9 +52,11 @@ export function updateCashPickup(state: GameState, dt: number): void {
       color: '#ffe08a',
     });
   }
+  const onSellDrop = state.player.y < CASH_PAD.y - 8;
   const nearPad =
-    inRect(state.player.x, state.player.y, CASH_PAD, 36) ||
-    dist(state.player.x, state.player.y, cx, cy) <= CASH_PICKUP_RADIUS;
+    !onSellDrop &&
+    (inRect(state.player.x, state.player.y, CASH_PAD, 6) ||
+      dist(state.player.x, state.player.y, cx, cy) <= CASH_PICKUP_RADIUS);
   if (state.cashPile <= 0 || !nearPad || state.cashCd > 0) return;
   const take = Math.min(state.cashPile, Math.max(1, Math.ceil(state.cashPile * 0.22)));
   state.cashPile -= take;
