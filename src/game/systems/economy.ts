@@ -19,9 +19,11 @@ import {
 import { inRect } from '../math';
 import type { GameState } from '../state';
 import type { Actor, ItemId, Processor } from '../types';
+import { bookRevenueMul, noteProduct, noteSoldGood } from './achievements';
 import { feverValueMul } from './comboFever';
 import { noteSale } from './duties';
 import { spawnFly } from './fx';
+import { chainMul } from './prestige';
 import { noteContractDeliver } from './sessionContracts';
 
 const SHOP_GOODS: ItemId[] = ['leipa', 'oljy', 'tilajuoma', 'mansikka', 'auringonkukka'];
@@ -31,7 +33,7 @@ export function saleMultiplier(state: GameState): number {
   const local = state.licenses.lahiruoka ? 1.12 : 1;
   const organic = state.licenses.luomu ? 1.18 : 1;
   const empire = 1 + state.licenses.imperiumi * 0.08;
-  return silo * local * organic * empire;
+  return silo * local * organic * empire * bookRevenueMul(state) * chainMul(state);
 }
 
 export function itemValue(state: GameState, item: ItemId, shop = false): number {
@@ -51,6 +53,7 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   if (!item) return;
   state.marketStock.push({ item, age: 0 });
   noteSale(state, item);
+  noteSoldGood(state, item);
   if (fromPlayer) noteContractDeliver(state, item);
   spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
   const fever = fromPlayer && feverValueMul(state) > 1;
@@ -96,6 +99,7 @@ function tryMill(state: GameState, p: Actor): boolean {
   } else if (state.mill.unlocked && inRect(p.x, p.y, MILL_OUT, 6) && state.mill.output > 0 && p.carry.length < p.capacity) {
     state.mill.output -= 1;
     p.carry.push('jauho');
+    noteProduct(state, 'jauho');
     state.audio.stack('grain');
     return true;
   }
@@ -118,6 +122,7 @@ function tryBakery(state: GameState, p: Actor): boolean {
   ) {
     state.bakery.output -= 1;
     p.carry.push('leipa');
+    noteProduct(state, 'leipa');
     state.audio.stack('grain');
     return true;
   }
@@ -140,6 +145,7 @@ function tryOil(state: GameState, p: Actor): boolean {
   ) {
     state.oilPress.output -= 1;
     p.carry.push('oljy');
+    noteProduct(state, 'oljy');
     state.audio.stack('grain');
     return true;
   }
@@ -162,6 +168,7 @@ function tryBrew(state: GameState, p: Actor): boolean {
   ) {
     state.brewery.output -= 1;
     p.carry.push('tilajuoma');
+    noteProduct(state, 'tilajuoma');
     state.audio.stack('grain');
     return true;
   }

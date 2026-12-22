@@ -4,6 +4,7 @@ import { BuyerView } from './render/buyers';
 import { CropView } from './render/crops';
 import { DutyView } from './render/duties';
 import { GoalGhostView } from './render/goalGhost';
+import { ForemanView } from './render/foreman';
 import { GoldenCropView } from './render/goldenCrops';
 import { JuiceEffects } from './render/juiceEffects';
 import { OverlayView } from './render/overlays';
@@ -29,6 +30,8 @@ export class GameRenderer {
   private goldenCrops: GoldenCropView;
   private weatherFx: WeatherFxView;
   private vipTruck: VipTruckView;
+  private foreman: ForemanView;
+  private estateTheme = '';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -44,6 +47,7 @@ export class GameRenderer {
     this.goldenCrops = new GoldenCropView(this.sceneRig.scene);
     this.weatherFx = new WeatherFxView(this.sceneRig.scene, makeMysteryCrate);
     this.vipTruck = new VipTruckView(makeVipTruck);
+    this.foreman = new ForemanView();
     this.sceneRig.resize();
   }
 
@@ -53,6 +57,10 @@ export class GameRenderer {
 
   render(state: RenderState): void {
     const t0 = performance.now();
+    if (state.estateTheme !== this.estateTheme) {
+      this.estateTheme = state.estateTheme;
+      this.sceneRig.applyEstateTheme(state.estateTheme);
+    }
     this.world.sync(state);
     this.actors.sync(state, this.sceneRig.scene);
     this.buyers.sync(state, this.sceneRig.scene);
@@ -77,6 +85,7 @@ export class GameRenderer {
     this.goldenCrops.update(state);
     this.weatherFx.update(state, this.sceneRig, this.sceneRig.scene);
     this.vipTruck.sync(state, this.sceneRig.scene);
+    this.foreman.sync(state, this.sceneRig.scene);
     this.juice.maybeSparkle(state);
     this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
     this.sceneRig.trackQuality(performance.now() - t0, state.time);

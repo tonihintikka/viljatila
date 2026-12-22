@@ -27,6 +27,9 @@ import type { GoldenCropState } from './systems/goldenCrops';
 import type { SessionContractsState } from './systems/sessionContracts';
 import type { VipEventsState } from './systems/vipEvents';
 import type { WeatherAndCratesState } from './systems/weatherAndCrates';
+import type { AchievementState } from './systems/achievements';
+import type { ForemanState } from './systems/foreman';
+import type { PrestigeState } from './systems/prestige';
 
 export interface GameState {
   save: SaveData;
@@ -47,6 +50,9 @@ export interface GameState {
   vipEvents: VipEventsState;
   weatherFx: WeatherAndCratesState;
   contracts: SessionContractsState;
+  achievements: AchievementState;
+  foreman: ForemanState;
+  prestige: PrestigeState;
   cameraFocus: CameraFocus | null;
   sparkleCash: number;
   mill: Processor;
@@ -84,4 +90,5 @@ export interface GameState {
   persist: () => void;
   openWorkshop: () => void;
   openLicenses: () => void;
+  openPrestige: () => void;
 }

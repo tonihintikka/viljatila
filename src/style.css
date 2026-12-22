@@ -42,7 +42,13 @@ button,
 .icon-btn,
 .text-btn,
 .contracts-btn,
-.contracts-panel {
+.contracts-panel,
+.book-btn,
+.chip-btn,
+#btn-prestige-start,
+#btn-prestige-yes,
+#btn-prestige-no,
+#btn-open-prestige {
   touch-action: manipulation;
 }
 
@@ -120,7 +126,7 @@ button,
 
 .hud-actions {
   pointer-events: auto;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   gap: 4px;
 }
 
@@ -141,6 +147,20 @@ button,
 
 .chip-ico {
   color: var(--gold);
+}
+
+.chip-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  color: inherit;
+  font: inherit;
+  background: var(--panel);
+  border: 1px solid rgba(255, 246, 220, 0.18);
+}
+
+.chip-btn.ready {
+  border-color: rgba(240, 196, 58, 0.8);
+  box-shadow: 0 0 0 1px rgba(240, 196, 58, 0.4), 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
 #chip-carried.hot {
@@ -168,6 +188,12 @@ button,
   overflow: hidden;
   text-overflow: ellipsis;
   margin-bottom: 5px;
+}
+
+#book-bonus-hud {
+  margin-top: 4px;
+  font-size: 11px;
+  opacity: 0.9;
 }
 
 .goal-track,
@@ -210,7 +236,7 @@ button,
   position: absolute;
   left: 12px;
   right: 12px;
-  top: calc(144px + var(--safe-top));
+  top: calc(162px + var(--safe-top));
   z-index: 5;
   display: flex;
   flex-direction: column;
@@ -436,7 +462,8 @@ button,
 .text-btn,
 .close-btn,
 .danger-btn,
-.buy-btn {
+.buy-btn,
+.chip-btn {
   pointer-events: auto;
   border: 0;
   border-radius: 12px;
@@ -456,16 +483,82 @@ button,
 
 .text-btn {
   height: 40px;
-  padding: 0 8px;
+  padding: 0 7px;
   background: #d9a441;
   color: #2a1c08;
   font-size: 12px;
   white-space: nowrap;
 }
 
+@media (max-width: 420px) {
+  .text-btn {
+    font-size: 11px;
+    padding: 0 6px;
+  }
+  .chip {
+    padding: 5px 8px;
+    font-size: 13px;
+  }
+}
+
 .contracts-btn.text-btn {
   background: #3d7a32;
   color: #fff6dc;
+}
+
+.book-btn {
+  position: relative;
+  background: #6b4c2a;
+  color: #fff6dc;
+}
+
+.book-btn.ready {
+  box-shadow: 0 0 0 2px rgba(240, 196, 58, 0.75);
+}
+
+#book-badge {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: #f0c43a;
+}
+
+.book-section h3 {
+  margin: 12px 0 6px;
+  font-size: 15px;
+}
+
+.book-entry {
+  padding: 8px 0;
+  border-bottom: 1px solid rgba(29, 42, 22, 0.12);
+}
+
+.book-entry strong {
+  display: block;
+}
+
+.book-entry span {
+  display: block;
+  font-size: 13px;
+  opacity: 0.8;
+}
+
+.book-entry.locked {
+  opacity: 0.55;
+}
+
+.book-entry.open strong {
+  color: #2f6a28;
+}
+
+#prestige-confirm {
+  background: rgba(61, 122, 50, 0.08);
+  padding: 10px;
+  border-radius: 12px;
+  margin-top: 8px;
 }
 
 #hint {

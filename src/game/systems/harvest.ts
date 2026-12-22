@@ -3,6 +3,7 @@ import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Actor, Field, Stalk } from '../types';
 import { noteWorkerCycle } from './duties';
+import { noteCropHarvest } from './achievements';
 import { notePlayerHarvest } from './comboFever';
 import { burst } from './fx';
 import { harvestGoldenIfNeeded, noteStalkGrowth, seedGoldenCrops } from './goldenCrops';
@@ -90,6 +91,7 @@ export function updateHarvest(
     burst(state, hit.stalk.x, hit.stalk.y, CROPS[hit.field.crop].head, cuts > 2 ? 4 : 6);
     if (cuts >= 8) burst(state, hit.stalk.x, hit.stalk.y, '#f0c43a', 3);
     harvestGoldenIfNeeded(state, hit.field, hit.stalk, actor);
+    noteCropHarvest(state, hit.field.crop);
     if (actor === state.player) {
       notePlayerHarvest(state, hit.field.crop, hit.stalk.x, hit.stalk.y, golden);
       noteContractHarvest(state, hit.field.crop);

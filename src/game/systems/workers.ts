@@ -18,6 +18,7 @@ import type { ItemId, Machine, MachineKind, Worker, WorkerKind } from '../types'
 import { noteWorkerCycle, tickWorkerBoost } from './duties';
 import { itemValue, updateSell } from './economy';
 import { burst } from './fx';
+import { noteCropHarvest } from './achievements';
 import { goldenCashBonus, noteStalkGrowth } from './goldenCrops';
 import { nearestRipe, updateHarvest } from './harvest';
 import { moveActor } from './movement';
@@ -349,6 +350,7 @@ function harvestWithMachine(
         stalk.golden = false;
         const base = Math.max(1, Math.round(itemValue(state, f.crop) * 0.6));
         addCashToPile(state, golden ? Math.max(base * 5, goldenCashBonus(state, f.crop)) : base);
+        noteCropHarvest(state, f.crop);
         burst(state, stalk.x, stalk.y, golden ? '#ffd24a' : CROPS[f.crop].head, golden ? 8 : 3);
         if (golden) {
           state.floaters.push({ x: stalk.x, y: stalk.y - 18, text: '+5×!', life: 0.9, color: '#ffd24a' });

@@ -13,8 +13,24 @@ import { dist } from './math';
 import { GameRenderer } from './render3d';
 import { clearSave, loadSave, writeSave } from './save';
 import type { GameState } from './state';
+import {
+  applySavedAchievements,
+  bookBonusLabel,
+  catchUpAchievements,
+  serializeAchievements,
+} from './systems/achievements';
 import { emptyRush, rushLabel, updateDuties } from './systems/duties';
-import { shopStockCount, updateProcessors, updateSell, updateStations } from './systems/economy';
+import { emptyForeman, updateForeman } from './systems/foreman';
+import {
+  buildPrestigeSave,
+  chainMultiplier,
+  emptyPrestige,
+  estateName,
+  estateTheme,
+  prestigeReady,
+  scanPrestigeStars,
+} from './systems/prestige';
+import { saleMultiplier, shopStockCount, updateProcessors, updateSell, updateStations } from './systems/economy';
 import { exportLabel, updateExport } from './systems/exporting';
 import { updateFx } from './systems/fx';
 import { comboHud, emptyComboFever, feverActive, feverSpeedMul, startFever, updateComboFever } from './systems/comboFever';
@@ -61,6 +77,7 @@ import {
   createWorldPads,
   farmLevel,
   nextPad,
+  syncUnlockSpawns,
   updatePads,
 } from './systems/progression';
 import { spendableCash, updateCashPickup, updateOfficeDeposit } from './systems/treasury';
@@ -111,6 +128,9 @@ export class Game {
       vipEvents: emptyVipEvents(save.rushStreak ?? 0),
       weatherFx: emptyWeatherAndCrates(),
       contracts: emptySessionContracts(),
+      achievements: applySavedAchievements(save),
+      foreman: emptyForeman(save.foremanLevel ?? save.pads['unlock-tyonjohtaja']?.level ?? 0),
+      prestige: emptyPrestige(save.prestigeChain ?? 0, save.lifetimeRevenue ?? 0, save.starFlags ?? []),
       cameraFocus: null,
       sparkleCash: 0,
       mill: { ...save.mill },
@@ -154,12 +174,15 @@ export class Game {
       persist: () => this.persist(),
       openWorkshop: () => this.openWorkshop(),
       openLicenses: () => this.openLicenses(),
+      openPrestige: () => this.openPrestige(),
     };
     this.state.marketStock = (save.marketStock ?? []).map((item) => ({ item, age: 0 }));
     buildFields(this.state);
     createWorldPads(this.state);
     applyPadSave(this.state);
     seedSessionContracts(this.state);
+    scanPrestigeStars(this.state);
+    catchUpAchievements(this.state);
     this.bindUi();
     this.ui.onReturnCollect = () => this.beginReturnCeremony();
     this.renderer = new GameRenderer(canvas);
@@ -197,6 +220,9 @@ export class Game {
     });
     document.getElementById('btn-upgrades')!.addEventListener('click', () => this.openWorkshop());
     document.getElementById('btn-licenses')!.addEventListener('click', () => this.openLicenses());
+    document.getElementById('chip-stars')!.addEventListener('click', () => this.openPrestige());
+    this.ui.bindBook(() => this.openBook());
+    this.ui.bindPrestige(() => this.confirmPrestige());
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       document.getElementById('reset-confirm')!.hidden = true;
       this.ui.open('modal-settings');
@@ -227,8 +253,28 @@ export class Game {
 
   private openLicenses(): void {
     const state = this.state;
-    this.ui.renderLicenses(state.licenses, spendableCash(state), (id) => buyLicense(state, id));
+    this.ui.renderLicenses(state.licenses, spendableCash(state), (id) => buyLicense(state, id), () => this.openPrestige());
     this.ui.open('modal-licenses');
+  }
+
+  private openBook(): void {
+    this.ui.renderBook(this.state);
+    this.ui.open('modal-book');
+    this.persist();
+  }
+
+  private openPrestige(): void {
+    this.ui.close('modal-licenses');
+    this.ui.renderPrestige(this.state);
+    this.ui.open('modal-prestige');
+  }
+
+  private confirmPrestige(): void {
+    const state = this.state;
+    if (!prestigeReady(state)) return;
+    state.persistEnabled = false;
+    writeSave(buildPrestigeSave(state));
+    location.reload();
   }
 
   private update(dt: number): void {
@@ -259,6 +305,7 @@ export class Game {
     updateMarket(state, dt);
     updateExport(state, dt);
     updateDuties(state, dt);
+    updateForeman(state, dt);
     updateComboFever(state, dt);
     updateVipEvents(state, dt);
     updateWeatherAndCrates(state, dt);
@@ -304,6 +351,11 @@ export class Game {
       boostLabel: boost.label,
       contractsReady: contracts.ready,
       contracts: contracts.slots,
+      bookUnread: state.achievements.unread,
+      bookBonusLabel: bookBonusLabel(state),
+      estateName: estateName(state.prestige.chain),
+      chainMul: chainMultiplier(state.prestige.chain),
+      prestigeReady: prestigeReady(state),
     });
     if (state.player.carry.length > 0 || state.coins > 0 || state.cashPile > 0 || state.carriedCash > 0) {
       state.save.tutorialDone = true;
@@ -400,6 +452,11 @@ export class Game {
       rushStreak: state.vipEvents.rushStreak,
       contracts: serializeContracts(state),
       goldenHarvested: state.golden.harvested,
+      achievements: serializeAchievements(state),
+      prestigeChain: state.prestige.chain,
+      lifetimeRevenue: state.prestige.lifetimeRevenue,
+      starFlags: [...state.prestige.starFlags],
+      foremanLevel: state.foreman.level,
     };
     writeSave(state.save);
   }
@@ -478,6 +535,11 @@ export class Game {
       vipY: state.vipEvents.vip.y,
       vipFacing: state.vipEvents.vip.facing,
       vipMoving: state.vipEvents.vip.phase === 'arrive' || state.vipEvents.vip.phase === 'depart',
+      foremanHired: state.foreman.hired,
+      foremanX: state.foreman.x,
+      foremanY: state.foreman.y,
+      foremanFacing: state.foreman.facing,
+      estateTheme: estateTheme(state.prestige.chain),
       canvasW: window.innerWidth,
       canvasH: window.innerHeight,
     });
@@ -538,6 +600,17 @@ export class Game {
         boost: { ...state.weatherFx.boost },
         contracts: state.contracts.slots.map((slot) => ({ ...slot })),
         toast: document.getElementById('game-toast')?.textContent ?? '',
+        bookUnlocked: [...state.achievements.unlocked],
+        bookBonus: bookBonusLabel(state),
+        bookUnread: state.achievements.unread,
+        bookMul: 1 + state.achievements.unlocked.length * 0.05,
+        saleMul: saleMultiplier(state),
+        foreman: { ...state.foreman },
+        estateName: estateName(state.prestige.chain),
+        prestigeChain: state.prestige.chain,
+        chainMul: chainMultiplier(state.prestige.chain),
+        prestigeReady: prestigeReady(state),
+        lifetimeRevenue: state.prestige.lifetimeRevenue,
       }),
       giveCoins: (n: number) => {
         state.coins += n;
@@ -674,6 +747,60 @@ export class Game {
         }
       },
       finishContract: (index = 0) => forceCompleteContract(state, index),
+      unlockStaffYard: () => {
+        for (const id of ['unlock-renki', 'unlock-traktori']) {
+          const pad = state.pads.find((p) => p.id === id);
+          if (!pad) continue;
+          pad.unlocked = id === 'unlock-traktori';
+          pad.level = 1;
+          pad.remaining = id === 'unlock-renki' ? pad.remaining : 0;
+        }
+        const renki = state.pads.find((p) => p.id === 'unlock-renki');
+        if (renki) {
+          renki.level = 1;
+          renki.unlocked = false;
+        }
+        syncUnlockSpawns(state);
+      },
+      hireForeman: () => {
+        const pad = state.pads.find((p) => p.id === 'unlock-tyonjohtaja');
+        if (!pad) return;
+        const traktori = state.pads.find((p) => p.id === 'unlock-traktori');
+        if (traktori) {
+          traktori.unlocked = true;
+          traktori.level = 1;
+          traktori.remaining = 0;
+        }
+        pad.level = Math.max(1, pad.level);
+        pad.remaining = pad.level >= pad.maxLevel ? 0 : pad.remaining;
+        pad.unlocked = pad.level >= pad.maxLevel;
+        syncUnlockSpawns(state);
+      },
+      forceForeman: () => {
+        const traktori = state.pads.find((p) => p.id === 'unlock-traktori');
+        if (traktori) {
+          traktori.unlocked = true;
+          traktori.level = 1;
+          traktori.remaining = 0;
+        }
+        const pad = state.pads.find((p) => p.id === 'unlock-tyonjohtaja');
+        if (pad) {
+          pad.level = Math.max(1, pad.level);
+          pad.remaining = 0;
+        }
+        syncUnlockSpawns(state);
+        state.foreman.x = 900;
+        state.foreman.y = 500;
+      },
+      grantStars: (n: number) => {
+        state.stars += Math.max(0, Math.floor(n));
+      },
+      prestigeNow: () => {
+        if (!prestigeReady(state)) state.stars = Math.max(state.stars, 6);
+        state.persistEnabled = false;
+        writeSave(buildPrestigeSave(state));
+        location.reload();
+      },
       unlockLateGame: () => {
         state.oilPress.unlocked = true;
         state.brewery.unlocked = true;

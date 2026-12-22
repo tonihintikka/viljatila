@@ -8,6 +8,7 @@ import {
 import { dist, inRect } from '../math';
 import type { GameState } from '../state';
 import { burst, spawnFly } from './fx';
+import { noteRevenue } from './prestige';
 import { noteContractCash, noteContractDeposit } from './sessionContracts';
 
 export function cashPileRatio(state: GameState): number {
@@ -22,6 +23,7 @@ export function addCashToPile(state: GameState, amount: number): number {
   const clean = Math.max(0, Math.floor(amount));
   if (clean <= 0) return 0;
   state.cashPile += clean;
+  noteRevenue(state, clean);
   return clean;
 }
 

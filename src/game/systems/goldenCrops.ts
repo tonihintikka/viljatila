@@ -1,6 +1,7 @@
 import { CASH_PAD, CROPS } from '../config';
 import type { GameState } from '../state';
 import type { Actor, CropId, Field, Stalk } from '../types';
+import { noteGoldenHarvest } from './achievements';
 import { itemValue } from './economy';
 import { burst, spawnFly } from './fx';
 import { noteContractGolden } from './sessionContracts';
@@ -105,6 +106,7 @@ export function harvestGoldenIfNeeded(
   });
   if (actor === state.player) {
     state.golden.harvested += 1;
+    noteGoldenHarvest(state);
     noteContractGolden(state);
     state.audio.goldenHarvest();
     state.ui.showToast(`Kultakasvi! Jättisato +${added} € Raha-alueelle`);

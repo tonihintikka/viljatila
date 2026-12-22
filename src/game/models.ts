@@ -341,6 +341,37 @@ export function makeCharacter(
   return g;
 }
 
+export function makeForeman(): THREE.Group {
+  const g = new THREE.Group();
+  const vest = lambert(0xf0c43a);
+  const shirt = lambert(0x2a4a78);
+  const cap = lambert(0x1f3a28);
+  const leftLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x2c3340), -0.12, 0.28, 0);
+  const rightLeg = mesh(new THREE.CapsuleGeometry(0.09, 0.28, 3, 6), lambert(0x2c3340), 0.12, 0.28, 0);
+  leftLeg.name = 'leftLeg';
+  rightLeg.name = 'rightLeg';
+  const torso = mesh(new THREE.CapsuleGeometry(0.28, 0.38, 4, 8), shirt, 0, 0.78, 0);
+  const vestMesh = mesh(new THREE.CapsuleGeometry(0.3, 0.28, 4, 8), vest, 0, 0.8, 0);
+  vestMesh.name = 'vest';
+  const stripe = mesh(new THREE.BoxGeometry(0.52, 0.06, 0.08), lambert(0xfff6dc), 0, 0.86, 0.22);
+  const head = mesh(new THREE.SphereGeometry(0.22, 10, 8), MAT.skin, 0, 1.22, 0);
+  const brim = mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.04, 10), cap, 0, 1.38, 0);
+  const crown = mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.14, 8), cap, 0, 1.47, 0);
+  const leftArm = mesh(new THREE.CapsuleGeometry(0.07, 0.28, 3, 6), shirt, -0.34, 0.82, 0);
+  const rightArm = mesh(new THREE.CapsuleGeometry(0.07, 0.28, 3, 6), shirt, 0.34, 0.82, 0);
+  leftArm.name = 'leftArm';
+  rightArm.name = 'rightArm';
+  const clipboard = mesh(new THREE.BoxGeometry(0.22, 0.3, 0.03), lambert(0xf4ead0), 0.4, 0.72, 0.12);
+  clipboard.name = 'clipboard';
+  const clip = mesh(new THREE.BoxGeometry(0.1, 0.04, 0.04), lambert(0x6b3e12), 0.4, 0.86, 0.13);
+  g.add(leftLeg, rightLeg, torso, vestMesh, stripe, head, brim, crown, leftArm, rightArm, clipboard, clip);
+  g.userData.kind = 'tyonjohtaja';
+  g.traverse((o) => {
+    if (o instanceof THREE.Mesh) o.userData.owned = false;
+  });
+  return g;
+}
+
 const CUSTOMER_OUTFITS = [0xc45c4a, 0x3d6ea8, 0xd4a017, 0x6b4c9a, 0x2f8f7a, 0xc46b2c];
 
 export function makeCustomer(outfit: number): THREE.Group {

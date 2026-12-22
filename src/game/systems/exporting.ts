@@ -1,6 +1,7 @@
 import { CASH_PAD, EXPORT_BAY, ITEMS } from '../config';
 import type { GameState } from '../state';
 import type { ExportNeed, ItemId } from '../types';
+import { noteExportComplete } from './achievements';
 import { saleMultiplier } from './economy';
 import { burst, spawnFly } from './fx';
 import { spawnBuyer } from './market';
@@ -44,6 +45,7 @@ export function completeExport(state: GameState): void {
   const license = (state.licenses.vienti ? 1.15 : 1) * (state.licenses.jakelu ? 1.22 : 1);
   payout = Math.round(payout * 2.4 * saleMultiplier(state) * license * (1 + (state.exportDock.level - 1) * 0.1));
   addCashToPile(state, payout);
+  noteExportComplete(state);
   state.stars += 1;
   spawnFly(state, 'cash', EXPORT_BAY.x, EXPORT_BAY.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, 0.5, 34);
   burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 16, '#2fbf5a', 18, 'coin');

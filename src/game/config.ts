@@ -768,6 +768,18 @@ export function createPads(): UnlockPad[] {
       buildingId: 'export',
     }),
     pad({
+      id: 'unlock-tyonjohtaja',
+      kind: 'tyonjohtaja',
+      label: 'Työnjohtaja',
+      detail: 'Herättää ja tankkaa',
+      x: 980,
+      y: 500,
+      cost: 1860,
+      repeatable: true,
+      maxLevel: 3,
+      requires: ['unlock-traktori'],
+    }),
+    pad({
       id: 'upgrade-traktori',
       kind: 'machineUpgrade',
       label: 'Traktorin päivitys',

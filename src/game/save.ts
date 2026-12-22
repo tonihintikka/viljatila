@@ -10,6 +10,7 @@ import type {
   UpgradeId,
   Upgrades,
 } from './types';
+import { sanitizeAchievements } from './systems/achievements';
 
 function sanitizeCarry(value: unknown): ItemId[] {
   if (!Array.isArray(value)) return [];
@@ -190,6 +191,11 @@ export function loadSave(): SaveData {
       rushStreak: sanitizeCashPile(parsed.rushStreak),
       contracts: sanitizeContracts(parsed.contracts),
       goldenHarvested: sanitizeCashPile(parsed.goldenHarvested),
+      achievements: sanitizeAchievements(parsed.achievements),
+      prestigeChain: sanitizeCashPile(parsed.prestigeChain),
+      lifetimeRevenue: sanitizeMoney(parsed.lifetimeRevenue),
+      starFlags: sanitizeStarFlags(parsed.starFlags),
+      foremanLevel: sanitizeLevel(parsed.foremanLevel, 3),
     };
   } catch {
     return defaultSave();
@@ -204,6 +210,11 @@ function sanitizeGoldenFields(value: unknown): Record<string, number[]> | undefi
     out[id] = flags.map((flag) => (flag ? 1 : 0));
   }
   return out;
+}
+
+function sanitizeStarFlags(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value.filter((flag): flag is string => typeof flag === 'string' && flag.length > 0 && flag.length < 40).slice(0, 32);
 }
 
 function sanitizeContracts(value: unknown): SavedContract[] | undefined {

@@ -13,7 +13,10 @@ import { dist } from '../math';
 import type { GameState } from '../state';
 import type { BuildingId, LicenseId, UnlockPad, UpgradeId } from '../types';
 import { shouldShowReturnCard } from '../ui/returnCard';
+import { noteMachine } from './achievements';
+import { syncForemanFromPads } from './foreman';
 import { burst, spawnFly } from './fx';
+import { scanPrestigeStars } from './prestige';
 import { spendCash, spendableCash } from './treasury';
 import { applyCrateCapacity } from './weatherAndCrates';
 import { spawnMachine, spawnWorker } from './workers';
@@ -42,6 +45,7 @@ export function applyPadSave(state: GameState): void {
   }
   syncBuildings(state);
   syncUnlockSpawns(state);
+  scanPrestigeStars(state);
   refreshCapacity(state);
 }
 
@@ -162,8 +166,12 @@ function completePad(state: GameState, pad: UnlockPad): void {
   if (pad.kind === 'upgrade' || pad.kind === 'machineUpgrade') {
     state.pops.push({ id: pad.id, x: pad.x, y: pad.y, t: 0 });
   }
+  if (pad.kind === 'tyonjohtaja') {
+    state.pops.push({ id: pad.id, x: pad.x, y: pad.y, t: 0 });
+  }
   syncBuildings(state);
   syncUnlockSpawns(state);
+  scanPrestigeStars(state);
   state.audio.unlock();
   burst(state, pad.x, pad.y, '#fff6dc', 18);
   const done = pad.repeatable ? `${pad.label} ${pad.level}` : `${pad.label} avattu!`;
@@ -195,6 +203,8 @@ export function syncUnlockSpawns(state: GameState): void {
     const machine = state.machines.find((m) => m.kind === row.kind);
     if (machine) machine.level = 1 + (row.up ? (state.pads.find((p) => p.id === row.up)?.level ?? 0) : 0);
   }
+  noteMachine(state);
+  syncForemanFromPads(state);
 }
 
 export function buyUpgrade(state: GameState, id: UpgradeId): void {
