@@ -1,5 +1,6 @@
 import type { GameState } from '../state';
 import { defaultSave } from '../save';
+import type { SaveData } from '../types';
 import { serializeAchievements } from './achievements';
 
 export const PRESTIGE_STAR_NEED = 6;
@@ -12,6 +13,7 @@ export interface PrestigeState {
   chain: number;
   lifetimeRevenue: number;
   starFlags: string[];
+  starBase: number;
 }
 
 const BUILDING_STARS: { id: string; flag: string }[] = [
@@ -29,11 +31,12 @@ const REVENUE_STARS = [
   { amount: 50000, flag: 'rev-50k' },
 ];
 
-export function emptyPrestige(chain = 0, lifetimeRevenue = 0, starFlags: string[] = []): PrestigeState {
+export function emptyPrestige(chain = 0, lifetimeRevenue = 0, starFlags: string[] = [], starBase = 0): PrestigeState {
   return {
     chain: Math.max(0, Math.floor(chain)),
     lifetimeRevenue: Math.max(0, lifetimeRevenue),
     starFlags: [...starFlags],
+    starBase: Math.max(0, Math.floor(starBase)),
   };
 }
 
@@ -64,10 +67,28 @@ export function nextEstateName(chain: number): string {
   return estateName(chain + 1);
 }
 
+export function estateStars(state: GameState): number {
+  return Math.max(0, Math.floor(state.stars) - state.prestige.starBase);
+}
+
+export function withoutBuildingStars(flags: string[]): string[] {
+  return flags.filter((flag) => !BUILDING_STARS.some((row) => row.flag === flag));
+}
+
+export function prestigeFromSave(save: SaveData): PrestigeState {
+  const chain = save.prestigeChain ?? 0;
+  const flags = save.starFlags ?? [];
+  // Saves from before starBase existed kept old building flags, which would block earning stars on the current estate.
+  if (chain > 0 && save.starBase === undefined) {
+    return emptyPrestige(chain, save.lifetimeRevenue ?? 0, withoutBuildingStars(flags), save.stars);
+  }
+  return emptyPrestige(chain, save.lifetimeRevenue ?? 0, flags, save.starBase ?? 0);
+}
+
 export function prestigeReady(state: GameState): boolean {
-  if (state.stars >= PRESTIGE_STAR_NEED) return true;
+  if (estateStars(state) >= PRESTIGE_STAR_NEED) return true;
   const keys = ['unlock-mylly', 'unlock-leipomo', 'unlock-kauppa', 'unlock-vienti'];
-  return keys.every((id) => Boolean(state.pads.find((p) => p.id === id)?.unlocked)) && state.stars >= 4;
+  return keys.every((id) => Boolean(state.pads.find((p) => p.id === id)?.unlocked)) && estateStars(state) >= 4;
 }
 
 export function noteRevenue(state: GameState, amount: number): void {
@@ -106,7 +127,8 @@ export function buildPrestigeSave(state: GameState) {
   next.achievements = serializeAchievements(state);
   next.prestigeChain = state.prestige.chain + 1;
   next.lifetimeRevenue = state.prestige.lifetimeRevenue;
-  next.starFlags = [...state.prestige.starFlags];
+  next.starFlags = withoutBuildingStars(state.prestige.starFlags);
+  next.starBase = Math.floor(state.stars);
   next.goldenHarvested = state.golden.harvested;
   return next;
 }

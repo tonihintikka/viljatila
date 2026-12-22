@@ -427,7 +427,7 @@ export class WorldView {
 
   private buildTerrain(scene: THREE.Scene): void {
     const ground = new THREE.Mesh(
-      new THREE.PlaneGeometry(WORLD.w * WORLD_SCALE + 40, WORLD.h * WORLD_SCALE + 40),
+      new THREE.PlaneGeometry(WORLD.w * WORLD_SCALE + 400, WORLD.h * WORLD_SCALE + 400),
       MAT.grass,
     );
     ground.rotation.x = -Math.PI / 2;

@@ -11,6 +11,7 @@ import {
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Buyer, BuyerKind } from '../types';
+import { DRIVE_LEFT, DRIVE_RIGHT, drive } from './driving';
 import { feverActive } from './comboFever';
 import { itemValue, shopStockCount, takeShopGood } from './economy';
 import { completeExport } from './exporting';
@@ -63,7 +64,9 @@ export function updateMarket(state: GameState, dt: number): void {
     const d = Math.hypot(dx, dy);
     const speed = buyerSpeed(state, buyer, stock);
     const shuffling = buyer.phase === 'buy' && buyer.kind === 'asiakas' && !buyer.rush && !buyer.exportJob;
-    if ((buyer.phase === 'arrive' || buyer.phase === 'depart' || shuffling) && d > 6) {
+    if (buyer.kind !== 'asiakas') {
+      if (buyer.phase !== 'buy') drive(buyer, target, speed, buyer.phase === 'arrive', dt);
+    } else if ((buyer.phase === 'arrive' || buyer.phase === 'depart' || shuffling) && d > 6) {
       buyer.facing = Math.atan2(dy, dx);
       buyer.x += (dx / d) * speed * dt;
       buyer.y += (dy / d) * speed * dt;
@@ -92,6 +95,7 @@ export function updateMarket(state: GameState, dt: number): void {
       if (buyer.wait <= 0) {
         completeBuyerPurchase(state, buyer);
         buyer.phase = 'depart';
+        buyer.speed = 0;
         buyer.carrying = true;
       }
     }
@@ -151,9 +155,9 @@ function stallBuyWait(stock: number): number {
 }
 
 function buyerSpeed(state: GameState, buyer: Buyer, stock: number): number {
-  if (buyer.kind === 'pakettiauto') return 176;
-  if (buyer.kind === 'vientirekka') return 132;
-  if (buyer.kind !== 'asiakas') return 150;
+  if (buyer.kind === 'pakettiauto') return 290;
+  if (buyer.kind === 'vientirekka') return 225;
+  if (buyer.kind !== 'asiakas') return 250;
   let speed = 156;
   if (stock >= 16) speed += 14;
   if (feverActive(state) || state.rush.active) speed += 10;
@@ -169,6 +173,7 @@ function queueSlot(index: number, stand: { x: number; y: number }): { x: number;
 }
 
 function buyerExit(buyer: Buyer): { x: number; y: number } {
+  if (buyer.kind !== 'asiakas') return buyer.fromLeft ? DRIVE_RIGHT : DRIVE_LEFT;
   if (buyer.kind === 'asiakas' && !buyer.shop && !buyer.rush && !buyer.exportJob) {
     return buyer.fromLeft ? ROAD_LEFT : MARKET_EXIT_RIGHT;
   }
@@ -243,7 +248,8 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
 export function spawnBuyer(state: GameState, kind: BuyerKind, rush = false, exportJob = false, shop = false): void {
   const fromLeft = rush || exportJob ? false : state.nextBuyerId % 2 === 0;
   const stallWalker = kind === 'asiakas' && !shop && !rush && !exportJob;
-  const start = fromLeft ? ROAD_LEFT : stallWalker ? MARKET_EXIT_RIGHT : ROAD_RIGHT;
+  const walkerStart = fromLeft ? ROAD_LEFT : stallWalker ? MARKET_EXIT_RIGHT : ROAD_RIGHT;
+  const start = kind === 'asiakas' ? walkerStart : fromLeft ? DRIVE_LEFT : DRIVE_RIGHT;
   state.buyers.push({
     id: state.nextBuyerId++,
     kind,

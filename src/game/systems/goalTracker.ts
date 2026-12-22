@@ -62,6 +62,8 @@ export function trackGoal(state: GameState): GoalProgress {
       kind: 'sell',
     };
   }
+  const affordable = nextPad(state);
+  if (affordable && affordable.remaining <= spendableCash(state)) return padProgress(state, affordable);
   const ripe = nearestRipeField(state);
   if (ripe) {
     return {
@@ -160,6 +162,15 @@ export function trackGoal(state: GameState): GoalProgress {
     padId: null,
     kind: 'other',
   };
+}
+
+export function unlockGoal(state: GameState): GoalProgress | null {
+  const pad = nextPad(state);
+  if (!pad) return null;
+  const goal = padProgress(state, pad);
+  const cost = currentPadCost(pad);
+  const label = goal.ready ? `${pad.label} · valmis avattavaksi` : `${pad.label} · ${cost - goal.missing}/${cost} €`;
+  return { ...goal, label };
 }
 
 export function nextGoal(state: GameState): NextGoal {

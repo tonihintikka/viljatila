@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { wx, wz } from '../config';
 import { makeUnlockPad, updateLabelSprite } from '../models';
 import { currentPadCost, padGateMet, padLockLabel, padShown } from '../systems/progression';
+import { damp } from './motion';
 import { placeEdgeArrow } from './playfield';
 import type { SceneRig } from './scene';
 import type { RenderState } from './types';
@@ -46,7 +47,10 @@ export class OverlayView {
       const cost = Math.max(1, currentPadCost(pad));
       const progress = Math.min(1, 1 - pad.remaining / cost);
       const fill = rig.getObjectByName('fill');
-      if (fill) fill.scale.set(Math.max(0.08, progress), 1, Math.max(0.08, progress));
+      if (fill) {
+        const size = damp(fill.scale.x, Math.max(0.08, progress), 12, state.dt);
+        fill.scale.set(size, 1, size);
+      }
       const label = rig.getObjectByName('label') as THREE.Sprite | undefined;
       const gated = !padGateMet(state.harvestLevel, pad);
       if (label) {

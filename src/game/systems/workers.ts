@@ -340,6 +340,8 @@ function thinkCashCourier(state: GameState, w: Worker, dt: number): void {
   void dt;
 }
 
+const MACHINE_TRANSIT_SPEED = 230;
+
 export function updateMachines(state: GameState, dt: number): void {
   const fields = state.fields.filter((f) => f.unlocked);
   if (!fields.length) return;
@@ -360,16 +362,29 @@ export function updateMachines(state: GameState, dt: number): void {
       continue;
     }
     const speed = (m.kind === 'puimuri' ? 0.35 : m.kind === 'kuljetusauto' ? 0.42 : 0.25) * (1 + (m.level - 1) * 0.12);
-    m.t = Math.max(0, m.t + dt * speed);
-    const fieldIndex = ((Math.floor(m.t) % fields.length) + fields.length) % fields.length;
+    if (!m.transit) m.t = Math.max(0, m.t + dt * speed);
+    const fieldIndex = Math.floor(m.t) % fields.length;
+    const lap = `${Math.floor(m.t)}:${fields[fieldIndex].id}`;
+    const { rect } = fields[fieldIndex];
+    if (m.fieldId !== lap) {
+      m.fieldId = lap;
+      m.reverse = m.x > rect.x + rect.w / 2;
+      m.transit = true;
+    }
     const field = fields[fieldIndex];
-    if (!field) return;
-    const u = m.t % 1;
-    const x = field.rect.x + 20 + u * (field.rect.w - 40);
-    const y = field.rect.y + field.rect.h / 2 + Math.sin(m.t * Math.PI * 2) * (field.rect.h * 0.28);
-    m.angle = Math.atan2(y - m.y, x - m.x);
-    m.x = x;
-    m.y = y;
+    const u = m.reverse ? 1 - (m.t % 1) : m.t % 1;
+    const goalX = rect.x + 20 + u * (rect.w - 40);
+    const goalY = rect.y + rect.h / 2 + Math.sin(m.t * Math.PI * 2) * (rect.h * 0.28);
+    const dx = goalX - m.x;
+    const dy = goalY - m.y;
+    const gap = Math.hypot(dx, dy);
+    const step = m.transit ? Math.min(gap, MACHINE_TRANSIT_SPEED * dt) : gap;
+    if (step > 0.01) {
+      m.angle = Math.atan2(dy, dx);
+      m.x += (dx / gap) * step;
+      m.y += (dy / gap) * step;
+    }
+    if (gap - step < 0.5) m.transit = false;
     m.harvestCd -= dt;
     if (m.kind === 'kylvokone') {
       if (m.harvestCd <= 0) {

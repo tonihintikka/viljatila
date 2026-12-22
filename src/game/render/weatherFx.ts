@@ -60,13 +60,7 @@ export class WeatherFxView {
       sceneRig.scene.background = new THREE.Color(0x8eae96);
       return;
     }
-    sceneRig.sun.color.setHex(0xffd19a);
-    sceneRig.sun.intensity = 1.35;
-    sceneRig.hemi.color.setHex(0xffe2b0);
-    sceneRig.hemi.intensity = 0.95;
-    sceneRig.renderer.setClearColor(0xf0c98a, 1);
-    if (sceneRig.scene.fog instanceof THREE.Fog) sceneRig.scene.fog.color.setHex(0xf0c98a);
-    sceneRig.scene.background = new THREE.Color(0xf0c98a);
+    sceneRig.applyEstateTheme(state.estateTheme);
   }
 
   private updateRain(state: RenderState): void {

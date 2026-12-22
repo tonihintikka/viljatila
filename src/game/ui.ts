@@ -41,6 +41,7 @@ export class GameUI {
   readonly rushRemain = document.getElementById('rush-remain')!;
   readonly goalEl = document.getElementById('goal-banner')!;
   readonly goalCopy = document.getElementById('goal-copy')!;
+  readonly goalTask = document.getElementById('goal-task')!;
   readonly goalFill = document.getElementById('goal-fill')!;
   readonly comboEl = document.getElementById('combo-hud')!;
   readonly comboLabel = document.getElementById('combo-label')!;
@@ -112,6 +113,8 @@ export class GameUI {
     this.lastCarried = carried;
 
     this.goalCopy.textContent = hud.goalLabel || 'Seuraava tavoite';
+    this.goalTask.textContent = hud.goalTask;
+    this.goalTask.hidden = !hud.goalTask;
     this.goalFill.style.width = `${Math.round(Math.max(0, Math.min(100, hud.goalPercent)))}%`;
     this.goalEl.classList.toggle('near-ready', hud.goalNearReady);
     this.goalEl.classList.toggle('ready', hud.goalReady);

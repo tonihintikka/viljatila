@@ -2,7 +2,9 @@ import type { GameState } from '../state';
 import { bookBonusLabel } from '../systems/achievements';
 import {
   chainMultiplier,
+  PRESTIGE_STAR_NEED,
   estateName,
+  estateStars,
   nextEstateName,
   prestigeReady,
 } from '../systems/prestige';
@@ -43,7 +45,7 @@ export class PrestigeModalUi {
     const chain = state.prestige.chain;
     const nextMul = chainMultiplier(chain + 1);
     this.estateEl.textContent = `${estateName(chain)} · ketju ${chain + 1} · kerroin ×${chainMultiplier(chain)}`;
-    this.starsEl.textContent = `Tila-tähdet: ${Math.floor(state.stars)}`;
+    this.starsEl.textContent = `Tila-tähdet: ${Math.floor(state.stars)} · tällä tilalla ansaittu ${estateStars(state)}/${PRESTIGE_STAR_NEED}`;
     this.keepEl.textContent =
       `Säilyy: Tilan saavutuskirja ja ${bookBonusLabel(state)}, Tila-tähdet sekä pysyvä tilaketjukerroin ×${nextMul} seuraavalla tilalla.`;
     this.resetEl.textContent =
@@ -51,7 +53,7 @@ export class PrestigeModalUi {
     this.lockedEl.hidden = ready;
     this.lockedEl.textContent = ready
       ? ''
-      : 'Uusi tila aukeaa, kun tilalla on tarpeeksi Tila-tähtiä tai keskeiset rakennukset ja vientiterminaali.';
+      : 'Uusi tila aukeaa, kun ansaitset tällä tilalla 6 uutta Tila-tähteä tai avaat keskeiset rakennukset ja vientiterminaali.';
     this.startBtn.hidden = !ready;
     this.startBtn.disabled = !ready;
     this.confirmEl.hidden = true;

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
-import { wx, wz } from '../config';
 import { disposeRig } from './gfx';
+import { glide, growIn, rollWheels } from './motion';
 import type { RenderState } from './types';
 
 export class VipTruckView {
@@ -27,13 +27,9 @@ export class VipTruckView {
       });
       scene.add(this.rig);
     }
-    this.rig.position.set(wx(state.vipX), 0, wz(state.vipY));
-    this.rig.rotation.y = Math.PI / 2 - state.vipFacing;
-    const moving = state.vipMoving;
-    this.rig.traverse((o) => {
-      if (o.name === 'wheel' && o instanceof THREE.Mesh && moving) o.rotateY(0.28);
-    });
+    const motion = glide(this.rig, state.vipX, state.vipY, Math.PI / 2 - state.vipFacing, state.dt);
+    rollWheels(this.rig, motion, state.dt);
     const shimmer = 1 + Math.sin(state.time * 5) * 0.015;
-    this.rig.scale.setScalar(shimmer);
+    this.rig.scale.setScalar(shimmer * growIn(this.rig, state.dt));
   }
 }
