@@ -12,6 +12,7 @@ import {
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { BuildingId, LicenseId, UnlockPad, UpgradeId } from '../types';
+import { shouldShowReturnCard } from '../ui/returnCard';
 import { burst, spawnFly } from './fx';
 import { spendCash, spendableCash } from './treasury';
 import { spawnMachine, spawnWorker } from './workers';
@@ -263,7 +264,11 @@ export function applyOffline(state: GameState): void {
     return;
   }
   state.cashPile += earned;
-  state.ui.showOffline(capped, earned);
+  if (shouldShowReturnCard(capped, earned, state.save.tutorialDone)) {
+    state.ui.showReturn(capped, earned, state.cashPile);
+  } else {
+    state.ui.showOffline(capped, earned);
+  }
   state.persist();
 }
 

@@ -17,7 +17,8 @@ import { emptyRush, rushLabel, updateDuties } from './systems/duties';
 import { shopStockCount, updateProcessors, updateSell, updateStations } from './systems/economy';
 import { exportLabel, updateExport } from './systems/exporting';
 import { updateFx } from './systems/fx';
-import { nextGoal } from './systems/goals';
+import { comboHud, emptyComboFever, feverActive, feverSpeedMul, startFever, updateComboFever } from './systems/comboFever';
+import { ghostPad, nextGoal, trackGoal } from './systems/goals';
 import { buildFields, updateCrops, updateHarvest } from './systems/harvest';
 import { spawnBuyer, updateMarket } from './systems/market';
 import { cameraRelativeMove, moveActor } from './systems/movement';
@@ -73,6 +74,10 @@ export class Game {
       floaters: [],
       flies: [],
       pops: [],
+      harvestPops: [],
+      combo: emptyComboFever(),
+      cameraFocus: null,
+      sparkleCash: 0,
       mill: { ...save.mill },
       bakery: { ...save.bakery },
       oilPress: { ...save.oilPress },
@@ -120,6 +125,7 @@ export class Game {
     createWorldPads(this.state);
     applyPadSave(this.state);
     this.bindUi();
+    this.ui.onReturnCollect = () => this.beginReturnCeremony();
     this.renderer = new GameRenderer(canvas);
     window.addEventListener('resize', () => this.renderer.resize());
     window.addEventListener('pagehide', () => this.persist());
@@ -170,7 +176,10 @@ export class Game {
       clearSave();
       location.reload();
     });
-    const unlockAudio = () => state.audio.resume();
+    const unlockAudio = () => {
+      state.audio.resume();
+      state.audio.armHaptics();
+    };
     window.addEventListener('pointerdown', unlockAudio, { once: true });
   }
 
@@ -214,7 +223,11 @@ export class Game {
     updateMarket(state, dt);
     updateExport(state, dt);
     updateDuties(state, dt);
+    updateComboFever(state, dt);
     updateFx(state, dt);
+    this.updateCameraFocus(dt);
+    const goal = trackGoal(state);
+    const combo = comboHud(state);
     this.ui.updateHud({
       coins: state.coins,
       carriedCash: state.carriedCash,
@@ -229,7 +242,14 @@ export class Game {
           ? Math.min(1, state.rush.delivered / state.rush.needed)
           : 0,
       rushActive: state.rush.active,
-      goalLabel: nextGoal(state)?.label ?? '',
+      goalLabel: goal.label,
+      goalPercent: goal.percent,
+      goalNearReady: goal.nearReady,
+      goalReady: goal.ready,
+      comboVisible: combo.visible,
+      comboLabel: combo.label,
+      comboMeter: combo.meter,
+      feverActive: combo.fever,
     });
     if (state.player.carry.length > 0 || state.coins > 0 || state.cashPile > 0 || state.carriedCash > 0) {
       state.save.tutorialDone = true;
@@ -268,12 +288,27 @@ export class Game {
 
   private updatePlayer(dt: number): void {
     const state = this.state;
-    const speed = speedFor(state.save.upgrades.speed);
+    const speed = speedFor(state.save.upgrades.speed) * feverSpeedMul(state);
     const move = cameraRelativeMove(this.input.move.x, this.input.move.y);
     if (move.x !== 0 || move.y !== 0) state.player.facing = Math.atan2(move.y, move.x);
     moveActor(state, state.player, move.x * speed * dt, move.y * speed * dt);
     state.player.swing = Math.max(0, state.player.swing - dt * 4);
     state.player.harvestCd = Math.max(0, state.player.harvestCd - dt);
+  }
+
+  private updateCameraFocus(dt: number): void {
+    const state = this.state;
+    state.sparkleCash = Math.max(0, state.sparkleCash - dt);
+    if (!state.cameraFocus) return;
+    state.cameraFocus.left -= dt;
+    if (state.cameraFocus.left <= 0) state.cameraFocus = null;
+  }
+
+  private beginReturnCeremony(): void {
+    const cashX = 950;
+    const cashY = 574;
+    this.state.cameraFocus = { x: cashX, y: cashY, left: 1.2, duration: 1.2 };
+    this.state.sparkleCash = 1.2;
   }
 
   private persist(): void {
@@ -330,6 +365,12 @@ export class Game {
       floaters: state.floaters,
       flies: state.flies,
       pops: state.pops,
+      harvestPops: state.harvestPops,
+      feverActive: feverActive(state),
+      cameraFocus: state.cameraFocus,
+      sparkleCash: state.sparkleCash > 0,
+      goalProgress: trackGoal(state),
+      ghostPad: ghostPad(state),
       buyers: state.buyers,
       marketStock: state.marketStock.length,
       marketGoods: state.marketStock.map((good) => good.item),
@@ -415,6 +456,12 @@ export class Game {
         duties: state.duties.map((d) => ({ id: d.id, kind: d.kind, label: d.label })),
         marketStock: state.marketStock.length,
         farmLevel: farmLevel(state),
+        combo: state.combo.combo,
+        feverLeft: state.combo.feverLeft,
+        feverActive: feverActive(state),
+        goal: trackGoal(state),
+        lastSave: state.save.lastSave,
+        harvestPops: state.harvestPops.length,
       }),
       giveCoins: (n: number) => {
         state.coins += n;
@@ -492,6 +539,23 @@ export class Game {
             pad.remaining = 0;
           }
         }
+      },
+      startFever: () => startFever(state),
+      addCombo: (n: number) => {
+        state.combo.combo = Math.max(0, Math.floor(n));
+        state.combo.sinceHarvest = 0;
+        state.combo.feverMeter = Math.min(1, state.combo.combo / 25);
+        if (state.combo.combo >= 25) startFever(state);
+      },
+      ageSave: (seconds: number) => {
+        state.save.lastSave = Date.now() - Math.max(0, seconds) * 1000;
+        applyOffline(state);
+      },
+      collectReturn: () => {
+        document.getElementById('btn-return-collect')?.dispatchEvent(new Event('click'));
+      },
+      disablePersist: () => {
+        state.persistEnabled = false;
       },
       unlockLateGame: () => {
         state.oilPress.unlocked = true;

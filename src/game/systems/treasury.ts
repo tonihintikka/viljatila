@@ -62,8 +62,15 @@ export function updateCashPickup(state: GameState, dt: number): void {
   state.cashPile -= take;
   state.carriedCash += take;
   state.cashCd = 0.06;
-  spawnFly(state, 'cash', cx, cy, state.player.x, state.player.y, 0.32, 22);
-  state.audio.stack('cash');
+  spawnFly(state, 'cash', cx, cy, state.player.x, state.player.y, 0.38, 34);
+  state.floaters.push({
+    x: state.player.x,
+    y: state.player.y - 26,
+    text: `+${take} €`,
+    life: 0.7,
+    color: '#9dffb0',
+  });
+  state.audio.cashCollect(take);
 }
 
 export function updateOfficeDeposit(state: GameState, dt: number): void {

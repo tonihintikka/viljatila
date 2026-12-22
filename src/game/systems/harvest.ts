@@ -3,6 +3,7 @@ import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Actor, Field, Stalk } from '../types';
 import { noteWorkerCycle } from './duties';
+import { notePlayerHarvest } from './comboFever';
 import { burst } from './fx';
 
 export function makeStalks(field: Field): Stalk[] {
@@ -79,13 +80,24 @@ export function updateHarvest(
     actor.carry.push(hit.field.crop);
     burst(state, hit.stalk.x, hit.stalk.y, CROPS[hit.field.crop].head, cuts > 2 ? 4 : 6);
     if (cuts >= 8) burst(state, hit.stalk.x, hit.stalk.y, '#f0c43a', 3);
+    if (actor === state.player) {
+      notePlayerHarvest(state, hit.field.crop, hit.stalk.x, hit.stalk.y);
+      if (state.harvestPops.length > 24) state.harvestPops.shift();
+      state.harvestPops.push({
+        item: hit.field.crop,
+        fromX: hit.stalk.x,
+        fromY: hit.stalk.y,
+        t: 0,
+        dur: 0.36,
+      });
+    }
     harvested += 1;
   }
   if (!harvested) return;
   actor.harvestCd = interval;
   actor.swing = 1;
   if (actor === state.player) {
-    state.audio.harvest();
+    state.audio.swish();
     state.audio.stack('grain');
   } else if ('kind' in actor) {
     noteWorkerCycle(actor as GameState['workers'][number]);

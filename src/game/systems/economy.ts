@@ -19,6 +19,7 @@ import {
 import { inRect } from '../math';
 import type { GameState } from '../state';
 import type { Actor, ItemId, Processor } from '../types';
+import { feverValueMul } from './comboFever';
 import { noteSale } from './duties';
 import { spawnFly } from './fx';
 
@@ -34,7 +35,7 @@ export function saleMultiplier(state: GameState): number {
 
 export function itemValue(state: GameState, item: ItemId, shop = false): number {
   const shopMul = shop ? 1.55 + Math.max(0, state.shop.level - 1) * 0.08 : 1;
-  return Math.round(ITEMS[item].value * saleMultiplier(state) * shopMul);
+  return Math.round(ITEMS[item].value * saleMultiplier(state) * shopMul * feverValueMul(state));
 }
 
 export function updateSell(state: GameState, actor: Actor, dt: number, fromPlayer: boolean): void {
@@ -50,14 +51,18 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   state.marketStock.push({ item, age: 0 });
   noteSale(state, item);
   spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
+  const fever = fromPlayer && feverValueMul(state) > 1;
   state.floaters.push({
     x: actor.x,
     y: actor.y - 30,
-    text: ITEMS[item].name,
+    text: fever ? `${ITEMS[item].name} +50 %` : ITEMS[item].name,
     life: 0.7,
-    color: '#fff6dc',
+    color: fever ? '#ffd24a' : '#fff6dc',
   });
-  if (fromPlayer) state.audio.stack('grain');
+  if (fromPlayer) {
+    state.audio.dropOff();
+    state.audio.stack('grain');
+  }
 }
 
 function depositItem(state: GameState, item: ItemId, proc: Processor): boolean {

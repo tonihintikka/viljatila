@@ -62,8 +62,12 @@ export class SceneRig {
   }
 
   updateCamera(state: RenderState): void {
-    const px = wx(state.player.x);
-    const pz = wz(state.player.y);
+    const focus = state.cameraFocus;
+    const focusing = Boolean(focus && focus.left > 0);
+    const fx = focusing && focus ? focus.x : state.player.x;
+    const fy = focusing && focus ? focus.y : state.player.y;
+    const px = wx(fx);
+    const pz = wz(fy);
     const dist = state.canvasW < 520 ? 18.4 : 20.2;
     const height = state.canvasW < 520 ? 14.6 : 16.1;
     const target = new THREE.Vector3(px + dist * 0.4, height, pz + dist * 0.62);

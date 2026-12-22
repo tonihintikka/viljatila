@@ -98,12 +98,6 @@ export class OverlayView {
 
   updateGoal(state: RenderState): void {
     if (!this.goalEl) return;
-    const goal = state.nextGoal;
-    if (!goal) {
-      this.goalEl.hidden = true;
-      return;
-    }
-    this.goalEl.hidden = false;
-    this.goalEl.textContent = `Seuraava tavoite: ${goal.label}`;
+    this.goalEl.hidden = !state.nextGoal;
   }
 }

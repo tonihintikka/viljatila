@@ -2,6 +2,8 @@ import { ActorView } from './render/actors';
 import { BuyerView } from './render/buyers';
 import { CropView } from './render/crops';
 import { DutyView } from './render/duties';
+import { GoalGhostView } from './render/goalGhost';
+import { JuiceEffects } from './render/juiceEffects';
 import { OverlayView } from './render/overlays';
 import { SceneRig } from './render/scene';
 import type { RenderState } from './render/types';
@@ -18,6 +20,8 @@ export class GameRenderer {
   private buyers: BuyerView;
   private overlays: OverlayView;
   private duties: DutyView;
+  private juice: JuiceEffects;
+  private ghosts: GoalGhostView;
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -28,6 +32,8 @@ export class GameRenderer {
     this.buyers = new BuyerView();
     this.overlays = new OverlayView();
     this.duties = new DutyView();
+    this.juice = new JuiceEffects(this.sceneRig.scene);
+    this.ghosts = new GoalGhostView(this.sceneRig.scene);
     this.sceneRig.resize();
   }
 
@@ -56,6 +62,9 @@ export class GameRenderer {
     this.overlays.updateArrow(state, this.sceneRig);
     this.overlays.updateGoal(state);
     this.duties.update(state, this.sceneRig);
+    this.juice.sync(state, this.actors.playerRigGroup());
+    this.ghosts.update(state);
+    this.juice.maybeSparkle(state);
     this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
     this.sceneRig.trackQuality(performance.now() - t0, state.time);
   }
