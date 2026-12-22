@@ -3,6 +3,7 @@ import {
   BAKERY_IN,
   BAKERY_OUT,
   CASH_PAD,
+  CASH_PICKUP_RADIUS,
   CROPS,
   FIELD_DEFS,
   ITEMS,
@@ -100,8 +101,8 @@ export class Game {
     this.ui = new GameUI();
     this.input = new InputController(canvas, document.getElementById('joystick')!);
     this.save = loadSave();
-    this.coins = this.save.coins;
-    this.cashPile = this.save.cashPile;
+    this.coins = Number.isFinite(this.save.coins) ? Math.max(0, this.save.coins) : 0;
+    this.cashPile = Number.isFinite(this.save.cashPile) ? Math.max(0, this.save.cashPile) : 0;
     this.audio.setMuted(this.save.muted);
     this.mill = { ...this.save.mill };
     this.bakery = { ...this.save.bakery };
@@ -345,8 +346,11 @@ export class Game {
     this.cashCd -= dt;
     const cx = CASH_PAD.x + CASH_PAD.w / 2;
     const cy = CASH_PAD.y + CASH_PAD.h / 2;
-    if (this.cashPile <= 0 || dist(this.player.x, this.player.y, cx, cy) > 52 || this.cashCd > 0) return;
-    const take = Math.min(this.cashPile, Math.max(1, Math.ceil(this.cashPile * 0.18)));
+    const nearPad =
+      inRect(this.player.x, this.player.y, CASH_PAD, 36) ||
+      dist(this.player.x, this.player.y, cx, cy) <= CASH_PICKUP_RADIUS;
+    if (this.cashPile <= 0 || !nearPad || this.cashCd > 0) return;
+    const take = Math.min(this.cashPile, Math.max(1, Math.ceil(this.cashPile * 0.22)));
     this.cashPile -= take;
     this.coins += take;
     this.cashCd = 0.06;

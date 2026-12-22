@@ -75,7 +75,8 @@ export function workerSpeedFor(level: number): number {
 
 export const BARN = { x: 900, y: 250, w: 200, h: 150 };
 export const SELL_ZONE = { x: 860, y: 410, w: 180, h: 78 };
-export const CASH_PAD = { x: 1068, y: 408, w: 108, h: 86 };
+export const CASH_PAD = { x: 868, y: 498, w: 164, h: 100 };
+export const CASH_PICKUP_RADIUS = 128;
 export const MILL = { x: 430, y: 300, w: 150, h: 150 };
 export const MILL_IN = { x: 400, y: 460, w: 90, h: 54 };
 export const MILL_OUT = { x: 510, y: 460, w: 90, h: 54 };

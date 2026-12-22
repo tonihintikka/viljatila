@@ -6,9 +6,13 @@ function sanitizeCarry(value: unknown): ItemId[] {
   return value.filter((item): item is ItemId => typeof item === 'string' && item in ITEMS);
 }
 
-function sanitizeCashPile(value: unknown): number {
+function sanitizeMoney(value: unknown): number {
   if (typeof value !== 'number' || !Number.isFinite(value) || value < 0) return 0;
-  return Math.floor(value);
+  return value;
+}
+
+function sanitizeCashPile(value: unknown): number {
+  return Math.floor(sanitizeMoney(value));
 }
 
 export function defaultSave(): SaveData {
@@ -49,6 +53,7 @@ export function loadSave(): SaveData {
       bakery: { ...base.bakery, ...parsed.bakery },
       player: { ...base.player, ...parsed.player },
       carry: sanitizeCarry(parsed.carry),
+      coins: sanitizeMoney(parsed.coins),
       cashPile: sanitizeCashPile(parsed.cashPile),
     };
   } catch {

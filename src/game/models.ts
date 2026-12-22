@@ -352,11 +352,12 @@ export function makeUnlockPad(): THREE.Group {
 
 export function makeCashPad(): THREE.Group {
   const g = new THREE.Group();
-  const base = shadowless(new THREE.BoxGeometry(3.4, 0.1, 2.6), lambert(0x2a6b32), 0, 0.05, 0);
-  const rim = shadowless(new THREE.BoxGeometry(3.55, 0.08, 2.75), MAT.cash, 0, 0.04, 0);
+  const base = shadowless(new THREE.BoxGeometry(8.6, 0.12, 5.2), lambert(0x1f7a38), 0, 0.06, 0);
+  const rim = shadowless(new THREE.BoxGeometry(8.9, 0.1, 5.5), MAT.cash, 0, 0.04, 0);
   g.add(rim, base);
   const label = makeLabelSprite('Kassa', 'Rahapino');
-  label.position.set(0, 2.35, 0);
+  label.name = 'label';
+  label.position.set(0, 2.7, 0);
   g.add(label);
   return g;
 }

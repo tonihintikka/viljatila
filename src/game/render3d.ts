@@ -625,7 +625,11 @@ export class GameRenderer {
   }
 
   private updateCash(state: RenderState): void {
-    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 3 : 0, Math.ceil(state.cashPile / 3)));
+    const label = this.cashPadRig.getObjectByName('label') as THREE.Sprite | undefined;
+    if (label) {
+      updateLabelSprite(label, 'Kassa', state.cashPile > 0 ? `${Math.floor(state.cashPile)} €` : 'Rahapino');
+    }
+    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(state.cashPile / 2)));
     const cols = 4;
     for (let i = 0; i < 64; i++) {
       if (i >= bundles) {
@@ -636,9 +640,9 @@ export class GameRenderer {
         const row = Math.floor(i / cols) % 3;
         const layer = Math.floor(i / (cols * 3));
         dummy.position.set(
-          wx(CASH_PAD.x + CASH_PAD.w / 2) + (col - 1.5) * 0.48,
-          0.18 + layer * 0.13,
-          wz(CASH_PAD.y + CASH_PAD.h / 2) + (row - 1) * 0.3,
+          wx(CASH_PAD.x + CASH_PAD.w / 2) + (col - 1.5) * 0.62,
+          0.22 + layer * 0.14,
+          wz(CASH_PAD.y + CASH_PAD.h / 2) + (row - 1) * 0.38,
         );
         dummy.rotation.set(0, (i % 2) * 0.08, 0);
         dummy.scale.set(1, 1, 1);
