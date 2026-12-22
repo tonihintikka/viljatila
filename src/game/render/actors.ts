@@ -1,0 +1,245 @@
+import * as THREE from 'three';
+import { CASH_PAD, ITEMS, wx, wz } from '../config';
+import { MAT, bundleGeometry, cashGeometry, makeCharacter, makeCombine, makeTractor, updateLabelSprite } from '../models';
+import type { Actor } from '../types';
+import { disposeRig, dummy, itemKind, tint } from './gfx';
+import type { RenderState } from './types';
+import type { WorldView } from './world';
+
+export class ActorView {
+  private playerRig: THREE.Group;
+  private workerRigs = new Map<number, THREE.Group>();
+  private machineRigs = new Map<string, THREE.Group>();
+  private cashPileMesh: THREE.InstancedMesh;
+  private flyCash: THREE.InstancedMesh;
+  private flyItems: THREE.InstancedMesh;
+  private sway = { x: 0, z: 0, vx: 0, vz: 0 };
+  private lastFacing = 0;
+
+  constructor(scene: THREE.Scene) {
+    this.playerRig = makeCharacter('johtaja');
+    this.playerRig.scale.setScalar(1.12);
+    scene.add(this.playerRig);
+
+    this.cashPileMesh = new THREE.InstancedMesh(cashGeometry(), MAT.cash, 64);
+    this.cashPileMesh.castShadow = true;
+    this.cashPileMesh.frustumCulled = false;
+    this.cashPileMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.cashPileMesh);
+
+    this.flyCash = new THREE.InstancedMesh(cashGeometry(), MAT.cash, 32);
+    this.flyCash.frustumCulled = false;
+    this.flyCash.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.flyCash);
+
+    this.flyItems = new THREE.InstancedMesh(bundleGeometry(), new THREE.MeshLambertMaterial({ flatShading: true }), 32);
+    this.flyItems.frustumCulled = false;
+    this.flyItems.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    scene.add(this.flyItems);
+  }
+
+  sync(state: RenderState, scene: THREE.Scene): void {
+    for (const worker of state.workers) {
+      if (!this.workerRigs.has(worker.id)) {
+        const rig = makeCharacter(worker.kind);
+        this.workerRigs.set(worker.id, rig);
+        scene.add(rig);
+      }
+    }
+    for (const machine of state.machines) {
+      if (!this.machineRigs.has(machine.kind)) {
+        const rig = machine.kind === 'traktori' ? makeTractor() : makeCombine();
+        this.machineRigs.set(machine.kind, rig);
+        scene.add(rig);
+      }
+    }
+  }
+
+  updateCharacters(state: RenderState): void {
+    this.placeActor(this.playerRig, state.player, state.time, true, state.coins);
+    for (const worker of state.workers) {
+      const rig = this.workerRigs.get(worker.id);
+      if (rig) this.placeActor(rig, worker, state.time, false, 0);
+    }
+  }
+
+  updateCash(state: RenderState, world: WorldView): void {
+    const label = world.cashPadRig.getObjectByName('label') as THREE.Sprite | undefined;
+    if (label) {
+      updateLabelSprite(label, 'Kassa', state.cashPile > 0 ? `${Math.floor(state.cashPile)} €` : 'Rahapino');
+    }
+    const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(state.cashPile / 2)));
+    const cols = 4;
+    for (let i = 0; i < 64; i++) {
+      if (i >= bundles) {
+        dummy.scale.set(0, 0, 0);
+        dummy.position.set(0, -10, 0);
+      } else {
+        const col = i % cols;
+        const row = Math.floor(i / cols) % 3;
+        const layer = Math.floor(i / (cols * 3));
+        dummy.position.set(
+          wx(CASH_PAD.x + CASH_PAD.w / 2) + (col - 1.5) * 0.62,
+          0.22 + layer * 0.14,
+          wz(CASH_PAD.y + CASH_PAD.h / 2) + (row - 1) * 0.38,
+        );
+        dummy.rotation.set(0, (i % 2) * 0.08, 0);
+        dummy.scale.set(1, 1, 1);
+      }
+      dummy.updateMatrix();
+      this.cashPileMesh.setMatrixAt(i, dummy.matrix);
+    }
+    this.cashPileMesh.instanceMatrix.needsUpdate = true;
+    this.cashPileMesh.count = 64;
+  }
+
+  updateFlies(state: RenderState): void {
+    let cashN = 0;
+    let itemN = 0;
+    for (const fly of state.flies) {
+      const u = Math.min(1, fly.t / fly.dur);
+      const x = fly.fromX + (fly.toX - fly.fromX) * u;
+      const y = fly.fromY + (fly.toY - fly.fromY) * u;
+      const h = Math.sin(Math.PI * u) * fly.arc;
+      dummy.position.set(wx(x), 0.8 + h, wz(y));
+      dummy.rotation.set(u * 4, u * 6, 0);
+      dummy.scale.set(1.35, 1.35, 1.35);
+      dummy.updateMatrix();
+      if (fly.kind === 'cash' && cashN < 32) {
+        this.flyCash.setMatrixAt(cashN++, dummy.matrix);
+      } else if (fly.kind === 'item' && itemN < 32) {
+        this.flyItems.setMatrixAt(itemN, dummy.matrix);
+        tint.set(fly.item ? ITEMS[fly.item].color : '#e8c547');
+        this.flyItems.setColorAt(itemN, tint);
+        itemN++;
+      }
+    }
+    for (let i = cashN; i < 32; i++) {
+      dummy.scale.set(0, 0, 0);
+      dummy.updateMatrix();
+      this.flyCash.setMatrixAt(i, dummy.matrix);
+    }
+    for (let i = itemN; i < 32; i++) {
+      dummy.scale.set(0, 0, 0);
+      dummy.updateMatrix();
+      this.flyItems.setMatrixAt(i, dummy.matrix);
+    }
+    this.flyCash.count = 32;
+    this.flyItems.count = 32;
+    this.flyCash.instanceMatrix.needsUpdate = true;
+    this.flyItems.instanceMatrix.needsUpdate = true;
+    if (this.flyItems.instanceColor) this.flyItems.instanceColor.needsUpdate = true;
+  }
+
+  updateMachines(state: RenderState, world: WorldView): void {
+    for (const machine of state.machines) {
+      const rig = this.machineRigs.get(machine.kind);
+      if (!rig) continue;
+      const pop = world.advancePop(machine.kind, state.dt);
+      rig.scale.setScalar(pop);
+      rig.position.set(wx(machine.x), 0, wz(machine.y));
+      rig.rotation.y = -machine.angle;
+      rig.traverse((o) => {
+        if (o.name === 'wheel' && o instanceof THREE.Mesh) o.rotation.x += 0.25;
+      });
+      const reel = rig.getObjectByName('reel');
+      if (reel) reel.rotation.x = state.time * 8;
+    }
+  }
+
+  private placeActor(rig: THREE.Group, actor: Actor, time: number, isPlayer: boolean, coins: number): void {
+    const moving = Math.hypot(actor.x - (rig.userData.lx ?? actor.x), actor.y - (rig.userData.ly ?? actor.y)) > 0.4;
+    rig.userData.lx = actor.x;
+    rig.userData.ly = actor.y;
+    const bob = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
+    rig.position.set(wx(actor.x), bob, wz(actor.y));
+    rig.rotation.y = Math.PI / 2 - actor.facing;
+
+    const leftLeg = rig.getObjectByName('leftLeg');
+    const rightLeg = rig.getObjectByName('rightLeg');
+    const leftArm = rig.getObjectByName('leftArm');
+    const rightArm = rig.getObjectByName('rightArm');
+    const tool = rig.getObjectByName('tool');
+    const swing = moving ? Math.sin(time * 10) * 0.55 : 0;
+    if (leftLeg) leftLeg.rotation.x = swing;
+    if (rightLeg) rightLeg.rotation.x = -swing;
+    if (leftArm) leftArm.rotation.x = -swing * 0.8;
+    if (rightArm) rightArm.rotation.x = actor.swing > 0 ? -1.4 + actor.swing * 1.6 : swing * 0.8;
+    if (tool) tool.rotation.x = actor.swing > 0 ? -1.1 + (1 - actor.swing) * 1.8 : 0.15;
+
+    const stack = rig.getObjectByName('stack') as THREE.Group | undefined;
+    const cashStack = rig.getObjectByName('cashStack') as THREE.Group | undefined;
+    if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 16 : 8);
+    if (cashStack && isPlayer) this.rebuildCashCarry(cashStack, coins);
+
+    if (isPlayer) {
+      const turn = actor.facing - this.lastFacing;
+      this.lastFacing = actor.facing;
+      this.sway.vx += (-this.sway.x * 18 - this.sway.vx * 6 + turn * 8) * 0.016;
+      this.sway.vz += (-this.sway.z * 18 - this.sway.vz * 6 + (moving ? 0.4 : 0)) * 0.016;
+      this.sway.x += this.sway.vx;
+      this.sway.z += this.sway.vz;
+      if (stack) {
+        stack.rotation.z = this.sway.x;
+        stack.rotation.x = this.sway.z;
+      }
+      if (cashStack) {
+        cashStack.rotation.z = this.sway.x * 0.8;
+        cashStack.rotation.x = this.sway.z * 0.8;
+      }
+    } else if (stack) {
+      stack.rotation.z = Math.sin(time * 6 + actor.x) * 0.08;
+    }
+  }
+
+  private rebuildCarry(group: THREE.Group, carry: Actor['carry'], cap: number): void {
+    const n = Math.min(cap, carry.length);
+    while (group.children.length > n) {
+      const child = group.children.pop();
+      if (child) {
+        group.remove(child);
+        disposeRig(child);
+      }
+    }
+    for (let i = 0; i < n; i++) {
+      const item = carry[i];
+      let mesh = group.children[i] as THREE.Mesh | undefined;
+      if (!mesh) {
+        const kind = itemKind(item);
+        const geo =
+          kind === 'sack'
+            ? new THREE.BoxGeometry(0.26, 0.16, 0.18)
+            : kind === 'loaf'
+              ? new THREE.CapsuleGeometry(0.08, 0.16, 3, 6)
+              : new THREE.CylinderGeometry(0.07, 0.09, 0.28, 6);
+        mesh = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ color: ITEMS[item].color, flatShading: true }));
+        mesh.castShadow = true;
+        mesh.userData.owned = true;
+        if (kind === 'grain') mesh.rotation.z = Math.PI / 2;
+        group.add(mesh);
+      }
+      mesh.position.set((i % 2) * 0.08 - 0.04, 0.08 + Math.floor(i / 2) * 0.13, 0);
+    }
+  }
+
+  private rebuildCashCarry(group: THREE.Group, coins: number): void {
+    const n = coins <= 0 ? 0 : Math.min(8, Math.max(1, Math.floor(coins / 8)));
+    while (group.children.length > n) {
+      const child = group.children.pop();
+      if (child) {
+        group.remove(child);
+        disposeRig(child);
+      }
+    }
+    for (let i = group.children.length; i < n; i++) {
+      const mesh = new THREE.Mesh(cashGeometry(), MAT.cash);
+      mesh.castShadow = true;
+      mesh.userData.owned = false;
+      group.add(mesh);
+    }
+    group.children.forEach((child, i) => {
+      child.position.set(0, i * 0.11, 0);
+      child.scale.setScalar(1.15);
+    });
+  }
+}
