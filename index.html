@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="fi">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Viljatila" />
+    <meta name="theme-color" content="#3d7a32" />
+    <meta name="description" content="Viljatila – kerää viljaa, myy sato ja kasvata maatilaasi." />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+    <title>Viljatila</title>
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="game" aria-label="Viljatila-pelikenttä"></canvas>
+
+      <header id="hud">
+        <div class="hud-row">
+          <div class="chip" id="chip-coins" title="Kolikot">
+            <span class="chip-ico">€</span>
+            <span id="hud-coins">0</span>
+          </div>
+          <div class="chip" id="chip-carry" title="Kannossa">
+            <span class="chip-ico">🌾</span>
+            <span id="hud-carry">0/20</span>
+          </div>
+          <div class="chip" id="chip-level" title="Tilan taso">
+            <span class="chip-ico">⌂</span>
+            <span id="hud-level">Taso 1</span>
+          </div>
+        </div>
+        <div class="hud-row hud-actions">
+          <button type="button" id="btn-mute" class="icon-btn" aria-label="Mykistä äänet">Ääni</button>
+          <button type="button" id="btn-upgrades" class="text-btn">Päivitykset</button>
+          <button type="button" id="btn-settings" class="icon-btn" aria-label="Asetukset">⚙</button>
+        </div>
+      </header>
+
+      <p id="hint">Vedä peukalolla liikkuaksesi · Kerää kypsä vilja · Myy varastolla</p>
+
+      <div id="joystick" hidden>
+        <div class="joy-base"></div>
+        <div class="joy-knob"></div>
+      </div>
+
+      <div id="modal-upgrades" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="upg-title">
+          <h2 id="upg-title">Johtajan päivitykset</h2>
+          <div id="upgrade-list"></div>
+          <button type="button" class="close-btn" data-close="modal-upgrades">Sulje</button>
+        </div>
+      </div>
+
+      <div id="modal-settings" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="set-title">
+          <h2 id="set-title">Asetukset</h2>
+          <p>Viljatila tallentaa edistymisen automaattisesti tähän laitteeseen.</p>
+          <button type="button" id="btn-reset" class="danger-btn">Nollaa tallennus</button>
+          <p id="reset-confirm" hidden>
+            Haluatko varmasti nollata tilan? Tätä ei voi perua.
+            <button type="button" id="btn-reset-yes" class="danger-btn">Kyllä, nollaa</button>
+            <button type="button" id="btn-reset-no" class="close-btn">Peruuta</button>
+          </p>
+          <button type="button" class="close-btn" data-close="modal-settings">Sulje</button>
+        </div>
+      </div>
+
+      <div id="modal-offline" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="off-title">
+          <h2 id="off-title">Poissaolon tuotto</h2>
+          <p id="offline-text"></p>
+          <button type="button" class="close-btn" data-close="modal-offline">Kerää</button>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,263 @@
+import type { CropDef, CropId, ItemDef, ItemId, UnlockPad, UpgradeId } from './types';
+
+export const SAVE_KEY = 'viljatila-save-v1';
+
+export const WORLD = { w: 2100, h: 1960 };
+
+export const PLAYER_RADIUS = 16;
+
+export const CROPS: Record<CropId, CropDef> = {
+  vehna: { id: 'vehna', name: 'Vehnä', value: 2, growSeconds: 7.5, stem: '#6aa33a', head: '#e8c547' },
+  ohra: { id: 'ohra', name: 'Ohra', value: 4, growSeconds: 9, stem: '#7aaa42', head: '#d9c27a' },
+  maissi: { id: 'maissi', name: 'Maissi', value: 7, growSeconds: 11, stem: '#4f8f32', head: '#f0d24a' },
+  auringonkukka: {
+    id: 'auringonkukka',
+    name: 'Auringonkukka',
+    value: 12,
+    growSeconds: 13,
+    stem: '#3f7d2c',
+    head: '#f2b21b',
+  },
+};
+
+export const ITEMS: Record<ItemId, ItemDef> = {
+  vehna: { id: 'vehna', name: 'Vehnä', value: 2, color: '#e8c547' },
+  ohra: { id: 'ohra', name: 'Ohra', value: 4, color: '#d9c27a' },
+  maissi: { id: 'maissi', name: 'Maissi', value: 7, color: '#f0d24a' },
+  auringonkukka: { id: 'auringonkukka', name: 'Auringonkukka', value: 12, color: '#f2b21b' },
+  jauho: { id: 'jauho', name: 'Jauho', value: 8, color: '#f3efe2' },
+  leipa: { id: 'leipa', name: 'Leipä', value: 18, color: '#c9843a' },
+};
+
+export const UPGRADE_INFO: Record<
+  UpgradeId,
+  { name: string; blurb: string; baseCost: number; max: number }
+> = {
+  capacity: { name: 'Kantokyky', blurb: ' enemmän säkkejä selkään', baseCost: 18, max: 8 },
+  speed: { name: 'Juoksunopeus', blurb: ' johtaja liikkuu rivakammin', baseCost: 16, max: 8 },
+  harvest: { name: 'Korjuuteho', blurb: ' nopeampi ja laajempi korjuu', baseCost: 20, max: 8 },
+  workerSpeed: { name: 'Työntekijöiden nopeus', blurb: ' rengit ja kantajat kiiruhtavat', baseCost: 22, max: 8 },
+};
+
+export function upgradeCost(id: UpgradeId, level: number): number {
+  return Math.round(UPGRADE_INFO[id].baseCost * Math.pow(1.55, level));
+}
+
+export function capacityFor(level: number, silo: boolean): number {
+  return 20 + level * 6 + (silo ? 10 : 0);
+}
+
+export function speedFor(level: number): number {
+  return 132 + level * 14;
+}
+
+export function harvestRadiusFor(level: number): number {
+  return 34 + level * 4;
+}
+
+export function harvestIntervalFor(level: number): number {
+  return Math.max(0.07, 0.2 - level * 0.015);
+}
+
+export function workerSpeedFor(level: number): number {
+  return 78 + level * 10;
+}
+
+export const BARN = { x: 900, y: 250, w: 200, h: 150 };
+export const SELL_ZONE = { x: 860, y: 410, w: 180, h: 78 };
+export const MILL = { x: 430, y: 300, w: 150, h: 150 };
+export const MILL_IN = { x: 400, y: 460, w: 90, h: 54 };
+export const MILL_OUT = { x: 510, y: 460, w: 90, h: 54 };
+export const BAKERY = { x: 1420, y: 300, w: 170, h: 140 };
+export const BAKERY_IN = { x: 1390, y: 450, w: 90, h: 54 };
+export const BAKERY_OUT = { x: 1500, y: 450, w: 90, h: 54 };
+export const SILO = { x: 1140, y: 250, w: 70, h: 120 };
+export const UPGRADE_PAD = { x: 1048, y: 448 };
+
+export const FIELD_DEFS: { id: string; crop: CropId; x: number; y: number; w: number; h: number; startUnlocked: boolean }[] = [
+  { id: 'pelto-vehna-1', crop: 'vehna', x: 700, y: 620, w: 300, h: 230, startUnlocked: true },
+  { id: 'pelto-vehna-2', crop: 'vehna', x: 1100, y: 620, w: 300, h: 230, startUnlocked: false },
+  { id: 'pelto-ohra', crop: 'ohra', x: 700, y: 920, w: 300, h: 230, startUnlocked: false },
+  { id: 'pelto-maissi', crop: 'maissi', x: 1100, y: 920, w: 300, h: 230, startUnlocked: false },
+  { id: 'pelto-kukka', crop: 'auringonkukka', x: 900, y: 1220, w: 320, h: 240, startUnlocked: false },
+];
+
+export function createPads(): UnlockPad[] {
+  return [
+    {
+      id: 'unlock-vehna-2',
+      kind: 'field',
+      label: 'Uusi pelto',
+      detail: 'Vehnäpelto',
+      x: 1040,
+      y: 560,
+      cost: 18,
+      remaining: 18,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: [],
+      fieldId: 'pelto-vehna-2',
+    },
+    {
+      id: 'unlock-renki',
+      kind: 'renki',
+      label: 'Renki',
+      detail: 'Sadonkorjaaja',
+      x: 760,
+      y: 500,
+      cost: 36,
+      remaining: 36,
+      unlocked: false,
+      repeatable: true,
+      level: 0,
+      maxLevel: 4,
+      requires: [],
+    },
+    {
+      id: 'unlock-ohra',
+      kind: 'field',
+      label: 'Ohrapelto',
+      detail: 'Arvokkaampi sato',
+      x: 640,
+      y: 880,
+      cost: 70,
+      remaining: 70,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-vehna-2'],
+      fieldId: 'pelto-ohra',
+    },
+    {
+      id: 'unlock-mylly',
+      kind: 'mill',
+      label: 'Mylly',
+      detail: 'Vehnä → jauho',
+      x: 500,
+      y: 540,
+      cost: 90,
+      remaining: 90,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-vehna-2'],
+    },
+    {
+      id: 'unlock-kuljettaja',
+      kind: 'kuljettaja',
+      label: 'Kuljettaja',
+      detail: 'Kantaja',
+      x: 760,
+      y: 430,
+      cost: 80,
+      remaining: 80,
+      unlocked: false,
+      repeatable: true,
+      level: 0,
+      maxLevel: 3,
+      requires: ['unlock-renki'],
+    },
+    {
+      id: 'unlock-traktori',
+      kind: 'traktori',
+      label: 'Traktori',
+      detail: 'Partioi peltoja',
+      x: 1240,
+      y: 500,
+      cost: 140,
+      remaining: 140,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-renki'],
+    },
+    {
+      id: 'unlock-maissi',
+      kind: 'field',
+      label: 'Maissipelto',
+      detail: 'Makea sato',
+      x: 1460,
+      y: 880,
+      cost: 160,
+      remaining: 160,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-ohra'],
+      fieldId: 'pelto-maissi',
+    },
+    {
+      id: 'unlock-leipomo',
+      kind: 'bakery',
+      label: 'Leipomo',
+      detail: 'Jauho → leipä',
+      x: 1500,
+      y: 540,
+      cost: 180,
+      remaining: 180,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-mylly'],
+    },
+    {
+      id: 'unlock-silo',
+      kind: 'silo',
+      label: 'Siilo',
+      detail: '+arvo ja kantokyky',
+      x: 1174,
+      y: 400,
+      cost: 150,
+      remaining: 150,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-mylly'],
+    },
+    {
+      id: 'unlock-kukka',
+      kind: 'field',
+      label: 'Kukkapelto',
+      detail: 'Auringonkukka',
+      x: 1060,
+      y: 1180,
+      cost: 220,
+      remaining: 220,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-maissi'],
+      fieldId: 'pelto-kukka',
+    },
+    {
+      id: 'unlock-puimuri',
+      kind: 'puimuri',
+      label: 'Puimuri',
+      detail: 'Leveä korjuu',
+      x: 1240,
+      y: 430,
+      cost: 260,
+      remaining: 260,
+      unlocked: false,
+      repeatable: false,
+      level: 0,
+      maxLevel: 1,
+      requires: ['unlock-traktori'],
+    },
+  ];
+}
+
+export const OBSTACLES = [
+  { x: BARN.x, y: BARN.y, w: BARN.w, h: BARN.h },
+  { x: MILL.x, y: MILL.y, w: MILL.w, h: MILL.h },
+  { x: BAKERY.x, y: BAKERY.y, w: BAKERY.w, h: BAKERY.h },
+];
