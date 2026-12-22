@@ -83,7 +83,7 @@ export class ActorView {
     this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash, state.harvestLevel, Boolean(state.feverActive));
     for (const worker of state.workers) {
       const rig = this.workerRigs.get(worker.id);
-      if (rig) this.placeActor(rig, worker, state.time, false, 0, 0, false);
+      if (rig) this.placeActor(rig, worker, state.time, false, worker.cashCarry ?? 0, 0, false);
     }
   }
 
@@ -258,7 +258,7 @@ export class ActorView {
     const stack = rig.getObjectByName('stack') as THREE.Group | undefined;
     const cashStack = rig.getObjectByName('cashStack') as THREE.Group | undefined;
     if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 18 : 8);
-    if (cashStack && isPlayer) this.rebuildCashCarry(cashStack, carriedCash);
+    if (cashStack && (isPlayer || carriedCash > 0)) this.rebuildCashCarry(cashStack, carriedCash);
 
     if (!isPlayer && stack) {
       stack.rotation.z = Math.sin(time * 6 + actor.x) * 0.08;

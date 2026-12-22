@@ -1,4 +1,4 @@
-const CACHE = 'viljatila-v7';
+const CACHE = 'viljatila-v8';
 const PRECACHE = [
   './',
   './index.html',

@@ -2,6 +2,7 @@ import {
   CASH_PAD,
   EXPORT_BAY,
   LOADING_BAY,
+  MARKET_EXIT_RIGHT,
   MARKET_STAND,
   ROAD_LEFT,
   ROAD_RIGHT,
@@ -10,11 +11,17 @@ import {
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Buyer, BuyerKind } from '../types';
+import { feverActive } from './comboFever';
 import { itemValue, shopStockCount, takeShopGood } from './economy';
 import { completeExport } from './exporting';
 import { burst, spawnFly } from './fx';
 import { farmLevel } from './progression';
 import { addCashToPile } from './treasury';
+
+const STALL_CUSTOMER_HARD_CAP = 8;
+const SHOP_CUSTOMER_CAP = 4;
+const QUEUE_GAP_X = 26;
+const QUEUE_GAP_Y = 20;
 
 export function updateMarket(state: GameState, dt: number): void {
   for (const good of state.marketStock) good.age += dt;
@@ -23,42 +30,47 @@ export function updateMarket(state: GameState, dt: number): void {
   state.truckCd -= dt;
   state.shopCd -= dt;
   const stock = state.marketStock.length;
-  const customers = state.buyers.filter((b) => b.kind === 'asiakas' && !b.shop).length;
+  const customers = stallCustomers(state).length;
+  const shopCustomers = state.buyers.filter((b) => b.shop).length;
   const busyVehicle = state.buyers.some((b) => b.kind !== 'asiakas' && !b.exportJob);
-  const extra = (state.licenses.luomu ? 1 : 0) + (state.licenses.jakelu ? 1 : 0) + Math.min(2, state.stars);
-  const customerCap = (stock >= 10 ? 5 : stock > 0 ? 4 : 2) + extra;
+  const customerCap = stallCustomerCap(state, stock);
   if (state.customerCd <= 0 && customers < customerCap) {
     spawnBuyer(state, 'asiakas');
-    state.customerCd = stock > 0 ? 0.55 : 2.6;
+    state.customerCd = stallSpawnInterval(state, stock);
   }
-  if (state.shop.unlocked && state.shopCd <= 0 && shopStockCount(state) > 0) {
+  if (state.shop.unlocked && state.shopCd <= 0 && shopStockCount(state) > 0 && shopCustomers < SHOP_CUSTOMER_CAP) {
     spawnBuyer(state, 'asiakas', false, false, true);
     state.shopCd = state.workers.some((w) => w.kind === 'myyja') ? 0.7 : 1.15;
   }
   const vipBusy = state.vipEvents.vip.active;
-  if (!busyVehicle && !vipBusy && vanUnlocked(state) && state.vanCd <= 0) {
+  if (!busyVehicle && !vipBusy && stock > 0 && vanUnlocked(state) && state.vanCd <= 0) {
     spawnBuyer(state, 'pakettiauto');
     state.vanCd = stock > 4 ? 6.2 : 9.5;
   }
-  if (!busyVehicle && !vipBusy && truckUnlocked(state) && state.truckCd <= 0) {
+  if (!busyVehicle && !vipBusy && stock > 0 && truckUnlocked(state) && state.truckCd <= 0) {
     spawnBuyer(state, 'kuormaauto');
     state.truckCd = stock > 6 ? 8.5 : 13;
   }
 
   for (const buyer of state.buyers) {
-    const target = buyerTarget(buyer);
+    if (buyer.rush && !state.rush.active && buyer.phase !== 'depart') {
+      buyer.phase = 'depart';
+      buyer.carrying = true;
+    }
+    const target = buyerTarget(state, buyer);
     const dx = target.x - buyer.x;
     const dy = target.y - buyer.y;
     const d = Math.hypot(dx, dy);
-    const speed =
-      buyer.kind === 'asiakas' ? 148 : buyer.kind === 'pakettiauto' ? 176 : buyer.kind === 'vientirekka' ? 132 : 150;
-    if (d > 6) {
+    const speed = buyerSpeed(state, buyer, stock);
+    const shuffling = buyer.phase === 'buy' && buyer.kind === 'asiakas' && !buyer.rush && !buyer.exportJob;
+    if ((buyer.phase === 'arrive' || buyer.phase === 'depart' || shuffling) && d > 6) {
       buyer.facing = Math.atan2(dy, dx);
       buyer.x += (dx / d) * speed * dt;
       buyer.y += (dy / d) * speed * dt;
-    } else if (buyer.phase === 'arrive') {
+    }
+    if (buyer.phase === 'arrive' && d <= 6) {
       buyer.phase = 'buy';
-      buyer.wait = buyer.kind === 'asiakas' ? 0.22 : 0.48;
+      buyer.wait = buyer.kind === 'asiakas' ? (buyer.shop ? 0.22 : stallBuyWait(stock)) : 0.48;
     } else if (buyer.phase === 'buy') {
       if (buyer.rush && state.rush.active) {
         buyer.wait = 0.28;
@@ -87,16 +99,107 @@ export function updateMarket(state: GameState, dt: number): void {
 
   state.buyers = state.buyers.filter((buyer) => {
     if (buyer.phase !== 'depart') return true;
-    const exit = buyer.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+    const exit = buyerExit(buyer);
     return dist(buyer.x, buyer.y, exit.x, exit.y) > 18;
   });
 }
 
-function buyerTarget(buyer: Buyer): { x: number; y: number } {
-  if (buyer.phase === 'depart') return buyer.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+function stallCustomers(state: GameState): Buyer[] {
+  return state.buyers.filter((b) => b.kind === 'asiakas' && !b.shop && !b.rush);
+}
+
+function marketingExtra(state: GameState): number {
+  return (state.licenses.luomu ? 1 : 0) + (state.licenses.jakelu ? 1 : 0) + Math.min(2, state.stars);
+}
+
+function stallCustomerCap(state: GameState, stock: number): number {
+  let base = 2;
+  if (stock > 0) base = 4;
+  if (stock >= 12) base = 5;
+  if (stock >= 28) base = 6;
+  if (feverActive(state) || state.rush.active) base += 1;
+  return Math.min(STALL_CUSTOMER_HARD_CAP, base + marketingExtra(state));
+}
+
+function stallSpawnInterval(state: GameState, stock: number): number {
+  if (stock <= 0) return 2.4;
+  let interval = 0.46;
+  if (stock >= 8) interval = 0.36;
+  if (stock >= 20) interval = 0.3;
+  if (stock >= 36) interval = 0.24;
+  if (state.licenses.luomu) interval *= 0.92;
+  if (state.licenses.jakelu) interval *= 0.92;
+  if (state.stars > 0) interval *= Math.max(0.86, 1 - Math.min(2, state.stars) * 0.05);
+  if (feverActive(state) || state.rush.active) interval *= 0.86;
+  return Math.max(0.2, interval);
+}
+
+function stallCustomerTake(state: GameState, stock: number): number {
+  let take = 1;
+  if (stock >= 10) take = 2;
+  if (stock >= 24) take = 3;
+  if (stock >= 40) take = 4;
+  if ((feverActive(state) || state.rush.active) && stock >= 6) take += 1;
+  if ((state.licenses.luomu || state.licenses.jakelu) && stock >= 16) take += 1;
+  return Math.min(4, take);
+}
+
+function stallBuyWait(stock: number): number {
+  if (stock >= 24) return 0.16;
+  if (stock >= 10) return 0.18;
+  return 0.22;
+}
+
+function buyerSpeed(state: GameState, buyer: Buyer, stock: number): number {
+  if (buyer.kind === 'pakettiauto') return 176;
+  if (buyer.kind === 'vientirekka') return 132;
+  if (buyer.kind !== 'asiakas') return 150;
+  let speed = 156;
+  if (stock >= 16) speed += 14;
+  if (feverActive(state) || state.rush.active) speed += 10;
+  return speed;
+}
+
+function queueSlot(index: number, stand: { x: number; y: number }): { x: number; y: number } {
+  const slot = Math.max(0, index);
+  return {
+    x: stand.x - (slot % 4) * QUEUE_GAP_X,
+    y: stand.y + Math.floor(slot / 4) * QUEUE_GAP_Y,
+  };
+}
+
+function buyerExit(buyer: Buyer): { x: number; y: number } {
+  if (buyer.kind === 'asiakas' && !buyer.shop && !buyer.rush && !buyer.exportJob) {
+    return buyer.fromLeft ? ROAD_LEFT : MARKET_EXIT_RIGHT;
+  }
+  return buyer.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+}
+
+function buyerTarget(state: GameState, buyer: Buyer): { x: number; y: number } {
+  if (buyer.phase === 'depart') return buyerExit(buyer);
   if (buyer.exportJob) return EXPORT_BAY;
-  if (buyer.shop) return SHOP_STAND;
-  if (buyer.kind === 'asiakas') return MARKET_STAND;
+  if (buyer.rush) return LOADING_BAY;
+  if (buyer.shop) {
+    const queue = state.buyers.filter((b) => b.shop && b.phase !== 'depart');
+    return queueSlot(
+      queue.findIndex((b) => b.id === buyer.id),
+      SHOP_STAND,
+    );
+  }
+  if (buyer.kind === 'asiakas') {
+    const queue = stallCustomers(state)
+      .filter((b) => b.phase !== 'depart')
+      .sort((a, b) => {
+        const aBuy = a.phase === 'buy' ? 0 : 1;
+        const bBuy = b.phase === 'buy' ? 0 : 1;
+        if (aBuy !== bBuy) return aBuy - bBuy;
+        return dist(a.x, a.y, MARKET_STAND.x, MARKET_STAND.y) - dist(b.x, b.y, MARKET_STAND.x, MARKET_STAND.y);
+      });
+    return queueSlot(
+      queue.findIndex((b) => b.id === buyer.id),
+      MARKET_STAND,
+    );
+  }
   return LOADING_BAY;
 }
 
@@ -112,7 +215,8 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
     state.audio.stack('cash');
     return;
   }
-  const take = buyer.kind === 'kuormaauto' ? 8 : buyer.kind === 'pakettiauto' ? 5 : 1;
+  const take =
+    buyer.kind === 'kuormaauto' ? 8 : buyer.kind === 'pakettiauto' ? 5 : stallCustomerTake(state, state.marketStock.length);
   let loaded = 0;
   let payout = 0;
   while (loaded < take && state.marketStock.length > 0) {
@@ -138,7 +242,8 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
 
 export function spawnBuyer(state: GameState, kind: BuyerKind, rush = false, exportJob = false, shop = false): void {
   const fromLeft = rush || exportJob ? false : state.nextBuyerId % 2 === 0;
-  const start = fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+  const stallWalker = kind === 'asiakas' && !shop && !rush && !exportJob;
+  const start = fromLeft ? ROAD_LEFT : stallWalker ? MARKET_EXIT_RIGHT : ROAD_RIGHT;
   state.buyers.push({
     id: state.nextBuyerId++,
     kind,

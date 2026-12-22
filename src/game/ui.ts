@@ -177,9 +177,22 @@ export class GameUI {
     this.syncBlocking();
   }
 
-  renderUpgrades(upgrades: Upgrades, funds: number, onBuy: (id: UpgradeId) => void): void {
+  renderUpgrades(
+    upgrades: Upgrades,
+    funds: number,
+    onBuy: (id: UpgradeId) => void,
+    courier?: {
+      level: number;
+      max: number;
+      cost: number;
+      ready: boolean;
+      capacity: number;
+      speed: number;
+    },
+    onHireCourier?: () => void,
+  ): void {
     const ids: UpgradeId[] = ['harvest', 'capacity', 'speed', 'workerSpeed'];
-    const key = `${ids.map((id) => upgrades[id]).join(',')}|${Math.floor(funds)}`;
+    const key = `${ids.map((id) => upgrades[id]).join(',')}|${Math.floor(funds)}|${courier ? `${courier.level}:${courier.ready ? 1 : 0}:${courier.capacity}:${courier.speed}` : ''}`;
     if (key === this.upgradeKey && this.upgradeList.childElementCount) return;
     this.upgradeKey = key;
     this.upgradeList.innerHTML = '';
@@ -206,6 +219,34 @@ export class GameUI {
       btn.textContent = maxed ? 'Max' : `${cost} €`;
       btn.disabled = maxed || funds < cost;
       btn.addEventListener('click', () => onBuy(id));
+      row.appendChild(btn);
+      this.upgradeList.appendChild(row);
+    }
+    if (courier && onHireCourier) {
+      const maxed = courier.level >= courier.max;
+      const missing = Math.max(0, courier.cost - funds);
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      const nextCount = Math.min(courier.max, courier.level + 1);
+      row.innerHTML = `<div><strong>Kassalähetti</strong>
+        <span class="upgrade-meta">Taso ${courier.level}/${courier.max}</span>
+        <span class="upgrade-meta">Nyt: ${courier.level <= 0 ? 'ei lähettiä · kannat kassan itse' : `${courier.level} ${courier.level === 1 ? 'lähetti' : 'lähettiä'} · ${courier.capacity} € / reissu · nopeus ${courier.speed}`}</span>
+        <span class="upgrade-meta">${
+          !courier.ready
+            ? 'Vaatii: kanna rahat kassalta ensin'
+            : maxed
+              ? 'Seuraava: enimmäistaso'
+              : `Seuraava: ${nextCount} ${nextCount === 1 ? 'lähetti' : 'lähettiä'} · kanto ja nopeus paranevat`
+        }</span>
+        <span class="upgrade-meta">${maxed ? 'Hinta: —' : `Hinta: ${courier.cost} €`}</span>
+        ${courier.ready && !maxed && missing > 0 ? `<span class="upgrade-missing">Puuttuu ${missing} €</span>` : ''}
+      </div>`;
+      const btn = document.createElement('button');
+      btn.className = 'buy-btn';
+      btn.type = 'button';
+      btn.textContent = maxed ? 'Max' : `${courier.cost} €`;
+      btn.disabled = maxed || !courier.ready || funds < courier.cost;
+      btn.addEventListener('click', () => onHireCourier());
       row.appendChild(btn);
       this.upgradeList.appendChild(row);
     }

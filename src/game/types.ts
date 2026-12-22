@@ -31,6 +31,7 @@ export type PadKind =
   | 'kuljettaja'
   | 'mekaanikko'
   | 'myyja'
+  | 'kassalahetti'
   | 'traktori'
   | 'puimuri'
   | 'kuljetusauto'
@@ -117,7 +118,7 @@ export interface Actor {
   harvestCd: number;
 }
 
-export type WorkerKind = 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja';
+export type WorkerKind = 'renki' | 'kuljettaja' | 'mekaanikko' | 'myyja' | 'kassalahetti';
 
 export interface Worker extends Actor {
   id: number;
@@ -128,6 +129,7 @@ export interface Worker extends Actor {
   tired: boolean;
   workCycles: number;
   boost: number;
+  cashCarry: number;
 }
 
 export type MachineKind = 'traktori' | 'puimuri' | 'kuljetusauto' | 'kylvokone';

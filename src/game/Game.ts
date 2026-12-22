@@ -72,11 +72,13 @@ import { cameraRelativeMove, moveActor } from './systems/movement';
 import {
   applyOffline,
   applyPadSave,
+  buyCashCourier,
   buyLicense,
-  buyUpgrade,
+  cashCourierLevel,
   createWorldPads,
   farmLevel,
   nextPad,
+  refreshUpgradePanel,
   syncUnlockSpawns,
   updatePads,
 } from './systems/progression';
@@ -251,7 +253,7 @@ export class Game {
   private openWorkshop(): void {
     const state = this.state;
     this.ui.close('modal-farm');
-    this.ui.renderUpgrades(state.save.upgrades, spendableCash(state), (id) => buyUpgrade(state, id));
+    refreshUpgradePanel(state);
     this.ui.open('modal-upgrades');
   }
 
@@ -596,7 +598,15 @@ export class Game {
         })),
         fields: state.fields.map((f) => ({ id: f.id, unlocked: f.unlocked })),
         buyers: state.buyers.map((b) => ({ id: b.id, kind: b.kind, phase: b.phase, x: b.x, y: b.y, rush: Boolean(b.rush) })),
-        workers: state.workers.map((w) => ({ id: w.id, kind: w.kind, tired: w.tired, x: w.x, y: w.y })),
+        workers: state.workers.map((w) => ({
+          id: w.id,
+          kind: w.kind,
+          tired: w.tired,
+          x: w.x,
+          y: w.y,
+          cashCarry: w.cashCarry ?? 0,
+        })),
+        cashCouriers: cashCourierLevel(state),
         machines: state.machines.map((m) => ({ kind: m.kind, needService: m.needService, x: m.x, y: m.y })),
         rush: { ...state.rush },
         duties: state.duties.map((d) => ({ id: d.id, kind: d.kind, label: d.label })),
@@ -667,6 +677,10 @@ export class Game {
       },
       spawnBuyer: (kind: BuyerKind) => {
         spawnBuyer(state, kind);
+      },
+      hireCashCourier: () => {
+        state.save.tutorialDone = true;
+        buyCashCourier(state);
       },
       unlockMill: () => {
         state.mill.unlocked = true;
