@@ -2,6 +2,7 @@ import { CASH_PAD, ITEMS, LOADING_BAY, ROAD_LEFT, ROAD_RIGHT } from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { ItemId } from '../types';
+import { noteRushStreak } from './achievements';
 import { itemValue } from './economy';
 import { burst, spawnFly } from './fx';
 import { addCashToPile } from './treasury';
@@ -68,6 +69,7 @@ export function formatStreakMul(mul: number): string {
 
 export function noteRushCompleted(state: GameState, baseBonus: number): number {
   state.vipEvents.rushStreak += 1;
+  noteRushStreak(state, state.vipEvents.rushStreak);
   const streak = state.vipEvents.rushStreak;
   const mul = rushStreakMul(streak);
   const paid = Math.max(1, Math.round(baseBonus * mul));

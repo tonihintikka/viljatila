@@ -35,14 +35,14 @@
             <span class="chip-ico">🌾</span>
             <span id="hud-carry">0/8</span>
           </div>
-          <div class="chip" id="chip-level" title="Tilan taso">
+          <div class="chip" id="chip-level" title="Tilan nimi">
             <span class="chip-ico">⌂</span>
-            <span id="hud-level">Taso 1</span>
+            <span id="hud-level">Kultapelto</span>
           </div>
-          <div class="chip" id="chip-stars" title="Tila-tähdet">
+          <button type="button" class="chip chip-btn" id="chip-stars" title="Tila-tähdet">
             <span class="chip-ico">★</span>
             <span id="hud-stars">0</span>
-          </div>
+          </button>
         </div>
         <div class="hud-row hud-actions">
           <button type="button" id="btn-mute" class="icon-btn" aria-label="Mykistä äänet">Ääni</button>
@@ -52,6 +52,10 @@
             Sopimukset
             <span id="contracts-badge" hidden>1</span>
           </button>
+          <button type="button" id="btn-book" class="text-btn book-btn" aria-label="Tilan saavutuskirja">
+            Kirja
+            <span id="book-badge" hidden></span>
+          </button>
           <button type="button" id="btn-settings" class="icon-btn" aria-label="Asetukset">⚙</button>
         </div>
       </header>
@@ -59,6 +63,7 @@
       <div id="goal-banner">
         <div id="goal-copy">Uusi pelto · 0 % (puuttuu 0 €)</div>
         <div class="goal-track"><div id="goal-fill"></div></div>
+        <div id="book-bonus-hud">Kirjabonus: +0 %</div>
       </div>
 
       <div id="event-stack">
@@ -128,6 +133,33 @@
           <h2 id="off-title">Poissaolon tuotto</h2>
           <p id="offline-text"></p>
           <button type="button" class="close-btn" data-close="modal-offline">Kerää</button>
+        </div>
+      </div>
+
+      <div id="modal-book" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="book-title">
+          <h2 id="book-title">Tilan saavutuskirja</h2>
+          <p id="book-bonus">Kirjabonus: +0 %</p>
+          <div id="book-list"></div>
+          <button type="button" class="close-btn" data-close="modal-book">Sulje</button>
+        </div>
+      </div>
+
+      <div id="modal-prestige" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="prestige-title">
+          <h2 id="prestige-title">Tilitoimisto · Uusi tila</h2>
+          <p id="prestige-estate">Kultapelto</p>
+          <p id="prestige-stars">Tila-tähdet: 0</p>
+          <p id="prestige-keep"></p>
+          <p id="prestige-reset"></p>
+          <p id="prestige-locked"></p>
+          <button type="button" id="btn-prestige-start" class="collect-btn">Uusi tila</button>
+          <div id="prestige-confirm" hidden>
+            <p>Haluatko aloittaa uuden tilan? Rahat, tontit, rakennukset ja työntekijät nollataan. Kirja, tähdet ja ketjukerroin säilyvät.</p>
+            <button type="button" id="btn-prestige-yes" class="collect-btn">Kyllä, uusi tila</button>
+            <button type="button" id="btn-prestige-no" class="close-btn">Peruuta</button>
+          </div>
+          <button type="button" class="close-btn" data-close="modal-prestige">Sulje</button>
         </div>
       </div>
 

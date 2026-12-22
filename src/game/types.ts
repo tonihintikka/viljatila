@@ -37,7 +37,8 @@ export type PadKind =
   | 'kylvokone'
   | 'silo'
   | 'upgrade'
-  | 'machineUpgrade';
+  | 'machineUpgrade'
+  | 'tyonjohtaja';
 
 export interface Vec2 {
   x: number;
@@ -319,6 +320,23 @@ export interface SaveData {
   rushStreak?: number;
   contracts?: SavedContract[];
   goldenHarvested?: number;
+  achievements?: SavedAchievements;
+  prestigeChain?: number;
+  lifetimeRevenue?: number;
+  starFlags?: string[];
+  foremanLevel?: number;
+}
+
+export interface SavedAchievements {
+  unlocked: string[];
+  unread: number;
+  harvestedCrops: Partial<Record<CropId, number>>;
+  produced: Partial<Record<ItemId, number>>;
+  sold: Partial<Record<ItemId, number>>;
+  totalHarvests: number;
+  feverSeen: boolean;
+  maxRushStreak: number;
+  exportsCompleted: number;
 }
 
 export interface SavedContract {
@@ -361,6 +379,11 @@ export interface HudSnapshot {
   boostLabel: string;
   contractsReady: number;
   contracts: { label: string; progress: number; needed: number; reward: number }[];
+  bookUnread: number;
+  bookBonusLabel: string;
+  estateName: string;
+  chainMul: number;
+  prestigeReady: boolean;
 }
 
 export interface NextGoal {

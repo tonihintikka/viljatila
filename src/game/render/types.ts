@@ -85,6 +85,11 @@ export interface RenderState {
   vipY: number;
   vipFacing: number;
   vipMoving: boolean;
+  foremanHired: boolean;
+  foremanX: number;
+  foremanY: number;
+  foremanFacing: number;
+  estateTheme: string;
   canvasW: number;
   canvasH: number;
 }

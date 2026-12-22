@@ -13,6 +13,9 @@ import {
   upgradeCost,
 } from './config';
 import type { HudSnapshot, LicenseId, Licenses, UpgradeId, Upgrades } from './types';
+import type { GameState } from './state';
+import { AchievementBookUi } from './ui/achievementBook';
+import { PrestigeModalUi } from './ui/prestigeModal';
 import { ReturnCard } from './ui/returnCard';
 import { SessionContractsUi } from './ui/sessionContracts';
 import { GameToast } from './ui/toast';
@@ -40,6 +43,9 @@ export class GameUI {
   readonly returnCard = new ReturnCard();
   readonly toast = new GameToast();
   readonly contractsUi = new SessionContractsUi();
+  readonly bookUi = new AchievementBookUi();
+  readonly prestigeUi = new PrestigeModalUi();
+  readonly bookBonusEl = document.getElementById('book-bonus-hud');
   readonly vipEl = document.getElementById('vip-banner')!;
   readonly vipText = document.getElementById('vip-text')!;
   readonly vipFill = document.getElementById('vip-fill')!;
@@ -60,8 +66,12 @@ export class GameUI {
     this.carriedEl.textContent = String(carried);
     this.carriedEl.parentElement?.classList.toggle('hot', carried > 0);
     this.carryEl.textContent = `${hud.carry}/${hud.capacity}`;
-    this.levelEl.textContent = `Tila ${hud.level}`;
+    this.levelEl.textContent = hud.estateName || `Tila ${hud.level}`;
     this.starsEl.textContent = String(Math.max(0, Math.floor(hud.stars)));
+    this.starsEl.parentElement?.setAttribute('title', `${hud.estateName} · Tila-tähdet`);
+    this.starsEl.parentElement?.classList.toggle('ready', hud.prestigeReady);
+    this.bookUi.updateHud(hud.bookUnread);
+    if (this.bookBonusEl) this.bookBonusEl.textContent = hud.bookBonusLabel;
     this.muteBtn.textContent = hud.muted ? 'Pois' : 'Ääni';
     this.rushEl.hidden = !hud.rushActive;
     if (hud.rushActive) {
@@ -142,7 +152,28 @@ export class GameUI {
     }
   }
 
-  renderLicenses(licenses: Licenses, funds: number, onBuy: (id: LicenseId) => void): void {
+  bindBook(open: () => void): void {
+    this.bookUi.bind(open);
+  }
+
+  bindPrestige(onConfirm: () => void): void {
+    this.prestigeUi.bind(onConfirm);
+  }
+
+  renderBook(state: GameState): void {
+    this.bookUi.render(state);
+  }
+
+  renderPrestige(state: GameState): void {
+    this.prestigeUi.render(state);
+  }
+
+  renderLicenses(
+    licenses: Licenses,
+    funds: number,
+    onBuy: (id: LicenseId) => void,
+    onPrestige?: () => void,
+  ): void {
     this.licenseList.innerHTML = '';
     for (const id of LICENSE_ORDER) {
       const info = LICENSE_INFO[id];
@@ -166,6 +197,19 @@ export class GameUI {
       btn.textContent = maxed ? 'OK' : `${cost} €`;
       btn.disabled = maxed || locked || funds < cost;
       btn.addEventListener('click', () => onBuy(id));
+      row.appendChild(btn);
+      this.licenseList.appendChild(row);
+    }
+    if (onPrestige) {
+      const row = document.createElement('div');
+      row.className = 'upgrade-row';
+      row.innerHTML = `<div><strong>Uusi tila</strong><span>Tilitoimisto · prestige ja tilaketju</span></div>`;
+      const btn = document.createElement('button');
+      btn.className = 'buy-btn';
+      btn.type = 'button';
+      btn.id = 'btn-open-prestige';
+      btn.textContent = 'Avaa';
+      btn.addEventListener('click', onPrestige);
       row.appendChild(btn);
       this.licenseList.appendChild(row);
     }

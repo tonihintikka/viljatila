@@ -61,6 +61,18 @@ export class SceneRig {
     this.camera.updateProjectionMatrix();
   }
 
+  applyEstateTheme(theme: string): void {
+    const look = estateLook(theme);
+    this.renderer.setClearColor(look.sky, 1);
+    this.scene.background = new THREE.Color(look.sky);
+    if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.setHex(look.sky);
+    this.hemi.color.setHex(look.hemiSky);
+    this.hemi.groundColor.setHex(look.hemiGround);
+    this.hemi.intensity = look.hemi;
+    this.sun.color.setHex(look.sun);
+    this.sun.intensity = look.sunIntensity;
+  }
+
   updateCamera(state: RenderState): void {
     const focus = state.cameraFocus;
     const focusing = Boolean(focus && focus.left > 0);
@@ -120,4 +132,27 @@ export class SceneRig {
       y: (-v.y * 0.5 + 0.5) * window.innerHeight,
     };
   }
+}
+
+function estateLook(theme: string): {
+  sky: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemi: number;
+  sun: number;
+  sunIntensity: number;
+} {
+  if (theme === 'aurinkorinne') {
+    return { sky: 0xf2c070, hemiSky: 0xffd27a, hemiGround: 0x5a7a28, hemi: 1.02, sun: 0xffc56a, sunIntensity: 1.48 };
+  }
+  if (theme === 'vientisatama') {
+    return { sky: 0x9ec8e0, hemiSky: 0xd7ecf8, hemiGround: 0x3d6a48, hemi: 1.05, sun: 0xffe2a8, sunIntensity: 1.28 };
+  }
+  if (theme === 'mestaritila') {
+    return { sky: 0xe0a060, hemiSky: 0xffc888, hemiGround: 0x6a4a22, hemi: 0.98, sun: 0xffb060, sunIntensity: 1.4 };
+  }
+  if (theme === 'tilaketju') {
+    return { sky: 0xd8b878, hemiSky: 0xffe0a8, hemiGround: 0x3f6a30, hemi: 1.0, sun: 0xffd090, sunIntensity: 1.38 };
+  }
+  return { sky: 0xf0c98a, hemiSky: 0xffe2b0, hemiGround: 0x4d7a32, hemi: 0.95, sun: 0xffd19a, sunIntensity: 1.35 };
 }

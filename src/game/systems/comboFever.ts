@@ -1,6 +1,7 @@
 import { CROPS } from '../config';
 import type { GameState } from '../state';
 import type { CropId } from '../types';
+import { noteFever } from './achievements';
 
 export const COMBO_RESET_SECONDS = 1.2;
 export const FEVER_STREAK = 25;
@@ -93,6 +94,7 @@ export function startFever(state: GameState): void {
   state.combo.feverMeter = 1;
   state.combo.combo = FEVER_STREAK;
   state.combo.sinceHarvest = 0;
+  noteFever(state);
   state.audio.celebrate();
   state.floaters.push({
     x: state.player.x,
