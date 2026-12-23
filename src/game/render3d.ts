@@ -31,7 +31,6 @@ export class GameRenderer {
   private weatherFx: WeatherFxView;
   private vipTruck: VipTruckView;
   private foreman: ForemanView;
-  private estateTheme = '';
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -55,16 +54,16 @@ export class GameRenderer {
     this.sceneRig.resize();
   }
 
+  setZoom(zoom: number): void {
+    this.sceneRig.zoom = zoom;
+  }
+
   setCameraPreset(preset: 'follow' | 'field' | 'stall'): void {
     this.sceneRig.cameraPreset = preset;
   }
 
   render(state: RenderState): void {
     const t0 = performance.now();
-    if (state.estateTheme !== this.estateTheme) {
-      this.estateTheme = state.estateTheme;
-      this.sceneRig.applyEstateTheme(state.estateTheme);
-    }
     this.world.sync(state);
     this.actors.sync(state, this.sceneRig.scene);
     this.buyers.sync(state, this.sceneRig.scene);

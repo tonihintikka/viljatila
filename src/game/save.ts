@@ -195,6 +195,7 @@ export function loadSave(): SaveData {
       prestigeChain: sanitizeCashPile(parsed.prestigeChain),
       lifetimeRevenue: sanitizeMoney(parsed.lifetimeRevenue),
       starFlags: sanitizeStarFlags(parsed.starFlags),
+      starBase: parsed.starBase === undefined ? undefined : sanitizeCashPile(parsed.starBase),
       foremanLevel: sanitizeLevel(parsed.foremanLevel, 3),
     };
   } catch {

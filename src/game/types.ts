@@ -145,6 +145,9 @@ export interface Machine {
   serviceProgress: number;
   workTime: number;
   level: number;
+  fieldId?: string;
+  reverse?: boolean;
+  transit?: boolean;
 }
 
 export interface Particle {
@@ -257,6 +260,7 @@ export interface Buyer {
   rush?: boolean;
   shop?: boolean;
   exportJob?: boolean;
+  speed?: number;
 }
 
 export interface MarketGood {
@@ -326,6 +330,7 @@ export interface SaveData {
   prestigeChain?: number;
   lifetimeRevenue?: number;
   starFlags?: string[];
+  starBase?: number;
   foremanLevel?: number;
 }
 
@@ -364,6 +369,7 @@ export interface HudSnapshot {
   rushActive: boolean;
   rushRemaining: number;
   goalLabel: string;
+  goalTask: string;
   goalPercent: number;
   goalNearReady: boolean;
   goalReady: boolean;

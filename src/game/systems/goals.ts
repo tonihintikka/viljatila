@@ -1,2 +1,2 @@
-export { nextGoal, trackGoal, ghostPad } from './goalTracker';
+export { nextGoal, trackGoal, unlockGoal, ghostPad } from './goalTracker';
 export type { GoalProgress } from './goalTracker';

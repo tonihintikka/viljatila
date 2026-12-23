@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { wx, wz } from '../config';
+import { setLabelZoom } from '../models';
 import type { Quality, RenderState } from './types';
 
 export class SceneRig {
@@ -15,6 +16,8 @@ export class SceneRig {
   private frameMs: number[] = [];
   private lastQualityCheck = 0;
   private canvas: HTMLCanvasElement;
+  zoom = 1;
+  private zoomNow = 0;
   cameraPreset: 'follow' | 'field' | 'stall' = 'follow';
 
   constructor(canvas: HTMLCanvasElement) {
@@ -88,8 +91,17 @@ export class SceneRig {
     }
     const px = wx(fx);
     const pz = wz(fy);
-    const dist = state.canvasW < 520 ? 18.4 : 20.2;
-    const height = state.canvasW < 520 ? 14.6 : 16.1;
+    if (this.zoomNow <= 0) this.zoomNow = this.zoom;
+    this.zoomNow += (this.zoom - this.zoomNow) * Math.min(1, state.dt * 8);
+    const z = this.zoomNow;
+    setLabelZoom(Math.pow(Math.max(1, z), 0.75));
+    const dist = (state.canvasW < 520 ? 18.4 : 20.2) * z;
+    const height = (state.canvasW < 520 ? 14.6 : 16.1) * z;
+    if (this.scene.fog instanceof THREE.Fog) {
+      this.scene.fog.near = 48 * Math.max(1, z);
+      this.scene.fog.far = 168 * Math.max(1, z);
+    }
+    this.updateShadowRange(28 * Math.max(1, z));
     const target = new THREE.Vector3(px + dist * 0.4, height, pz + dist * 0.62);
     const lookTarget = new THREE.Vector3(px, 1.15, pz - 1.6);
     if (!this.cameraReady) {
@@ -102,9 +114,21 @@ export class SceneRig {
     }
     this.camera.position.copy(this.follow);
     this.camera.lookAt(this.look);
-    this.sun.position.set(px + 24, 15, pz + 7);
+    const s = Math.max(1, z);
+    this.sun.position.set(px + 24 * s, 15 * s, pz + 7 * s);
     this.sun.target.position.set(px, 0, pz);
     this.sun.target.updateMatrixWorld();
+  }
+
+  private updateShadowRange(range: number): void {
+    const cam = this.sun.shadow.camera;
+    if (Math.abs(cam.right - range) < 0.25) return;
+    cam.left = -range;
+    cam.right = range;
+    cam.top = range;
+    cam.bottom = -range;
+    cam.far = 80 * (range / 28);
+    cam.updateProjectionMatrix();
   }
 
   trackQuality(ms: number, time: number): void {

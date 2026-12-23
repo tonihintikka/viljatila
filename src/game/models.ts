@@ -65,6 +65,18 @@ function shadowless(geo: THREE.BufferGeometry, mat: THREE.Material, x = 0, y = 0
   return m;
 }
 
+let labelZoom = 1;
+
+export function setLabelZoom(zoom: number): void {
+  labelZoom = zoom;
+}
+
+function scaleLabel(sprite: THREE.Sprite, x: number, y: number): void {
+  sprite.userData.baseX = x;
+  sprite.userData.baseY = y;
+  sprite.scale.set(x * labelZoom, y * labelZoom, 1);
+}
+
 export function makeLabelSprite(text: string, sub = '', width = 256, height = 96): THREE.Sprite {
   const canvas = document.createElement('canvas');
   canvas.width = width;
@@ -114,7 +126,7 @@ export function updateLabelSprite(sprite: THREE.Sprite, text: string, sub = ''):
   }
   tex.needsUpdate = true;
   sprite.userData.lod = 'full';
-  sprite.scale.set(sprite.userData.fullScaleX ?? 3.4, sprite.userData.fullScaleY ?? 1.28, 1);
+  scaleLabel(sprite, sprite.userData.fullScaleX ?? 3.4, sprite.userData.fullScaleY ?? 1.28);
 }
 
 export function updateLodLabel(
@@ -126,7 +138,10 @@ export function updateLodLabel(
   active: boolean,
 ): void {
   const key = `${near ? 1 : 0}|${active ? 1 : 0}|${icon}|${title}|${sub}`;
-  if (sprite.userData.lodKey === key) return;
+  if (sprite.userData.lodKey === key) {
+    scaleLabel(sprite, sprite.userData.baseX, sprite.userData.baseY);
+    return;
+  }
   sprite.userData.lodKey = key;
   const canvas = sprite.userData.canvas as HTMLCanvasElement;
   const tex = sprite.userData.tex as THREE.CanvasTexture;
@@ -142,7 +157,7 @@ export function updateLodLabel(
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(icon, canvas.width / 2, canvas.height / 2 + 2);
-    sprite.scale.set(1.15, 1.15, 1);
+    scaleLabel(sprite, 1.15, 1.15);
   } else {
     ctx.fillStyle = active ? 'rgba(61,122,50,0.9)' : 'rgba(28,42,22,0.78)';
     roundRect(ctx, 8, 10, canvas.width - 16, canvas.height - 20, 18);
@@ -157,7 +172,7 @@ export function updateLodLabel(
       ctx.fillStyle = '#f0c43a';
       ctx.fillText(sub, canvas.width / 2, 74);
     }
-    sprite.scale.set(sprite.userData.fullScaleX ?? 2.4, sprite.userData.fullScaleY ?? 0.9, 1);
+    scaleLabel(sprite, sprite.userData.fullScaleX ?? 2.4, sprite.userData.fullScaleY ?? 0.9);
   }
   tex.needsUpdate = true;
 }

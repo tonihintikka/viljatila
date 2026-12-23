@@ -22,11 +22,12 @@ import {
 import { emptyRush, rushLabel, updateDuties } from './systems/duties';
 import { emptyForeman, updateForeman } from './systems/foreman';
 import {
+  PRESTIGE_STAR_NEED,
   buildPrestigeSave,
   chainMultiplier,
-  emptyPrestige,
   estateName,
   estateTheme,
+  prestigeFromSave,
   prestigeReady,
   scanPrestigeStars,
 } from './systems/prestige';
@@ -40,7 +41,7 @@ import {
   goldenCropCount,
   serializeGoldenFields,
 } from './systems/goldenCrops';
-import { ghostPad, nextGoal, trackGoal } from './systems/goals';
+import { ghostPad, nextGoal, trackGoal, unlockGoal } from './systems/goals';
 import { buildFields, updateCrops, updateHarvest } from './systems/harvest';
 import {
   contractsHud,
@@ -132,7 +133,7 @@ export class Game {
       contracts: emptySessionContracts(),
       achievements: applySavedAchievements(save),
       foreman: emptyForeman(save.foremanLevel ?? save.pads['unlock-tyonjohtaja']?.level ?? 0),
-      prestige: emptyPrestige(save.prestigeChain ?? 0, save.lifetimeRevenue ?? 0, save.starFlags ?? []),
+      prestige: prestigeFromSave(save),
       cameraFocus: null,
       sparkleCash: 0,
       mill: { ...save.mill },
@@ -329,7 +330,8 @@ export class Game {
     updateSessionContracts(state, dt);
     updateFx(state, dt);
     this.updateCameraFocus(dt);
-    const goal = trackGoal(state);
+    const task = trackGoal(state);
+    const goal = unlockGoal(state) ?? task;
     const combo = comboHud(state);
     const vip = vipHud(state);
     const weather = weatherHud(state);
@@ -351,6 +353,7 @@ export class Game {
       rushActive: state.rush.active,
       rushRemaining: state.rush.active ? state.rush.remaining : 0,
       goalLabel: goal.label,
+      goalTask: goal.padId === task.padId ? '' : task.label,
       goalPercent: goal.percent,
       goalNearReady: goal.nearReady,
       goalReady: goal.ready,
@@ -475,6 +478,7 @@ export class Game {
       prestigeChain: state.prestige.chain,
       lifetimeRevenue: state.prestige.lifetimeRevenue,
       starFlags: [...state.prestige.starFlags],
+      starBase: state.prestige.starBase,
       foremanLevel: state.foreman.level,
     };
     writeSave(state.save);
@@ -487,6 +491,7 @@ export class Game {
 
   private draw(dt: number): void {
     const state = this.state;
+    this.renderer.setZoom(this.input.zoom);
     this.renderer.render({
       time: this.time,
       dt,
@@ -616,6 +621,7 @@ export class Game {
         feverLeft: state.combo.feverLeft,
         feverActive: feverActive(state),
         goal: trackGoal(state),
+        zoom: this.input.zoom,
         lastSave: state.save.lastSave,
         harvestPops: state.harvestPops.length,
         goldenCrops: goldenCropCount(state),
@@ -827,7 +833,7 @@ export class Game {
         state.stars += Math.max(0, Math.floor(n));
       },
       prestigeNow: () => {
-        if (!prestigeReady(state)) state.stars = Math.max(state.stars, 6);
+        if (!prestigeReady(state)) state.stars = state.prestige.starBase + PRESTIGE_STAR_NEED;
         state.persistEnabled = false;
         writeSave(buildPrestigeSave(state));
         location.reload();

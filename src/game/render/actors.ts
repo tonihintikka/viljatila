@@ -17,6 +17,7 @@ import {
 } from '../models';
 import type { Actor } from '../types';
 import { disposeRig, dummy, tint } from './gfx';
+import { damp, glide, growIn, rollWheels, walk } from './motion';
 import type { RenderState } from './types';
 import type { WorldView } from './world';
 
@@ -24,6 +25,7 @@ export class ActorView {
   private playerRig: THREE.Group;
   private workerRigs = new Map<number, THREE.Group>();
   private machineRigs = new Map<string, THREE.Group>();
+  private cashShown = 0;
   private cashPileMesh: THREE.InstancedMesh;
   private flyCash: THREE.InstancedMesh;
   private flyItems: THREE.InstancedMesh;
@@ -80,10 +82,10 @@ export class ActorView {
   updateCharacters(state: RenderState): void {
     this.syncPlayerTool(state.harvestLevel);
     this.syncPlayerBackpack(state.capacityLevel);
-    this.placeActor(this.playerRig, state.player, state.time, true, state.carriedCash, state.harvestLevel, Boolean(state.feverActive));
+    this.placeActor(this.playerRig, state.player, state.time, state.dt, true, state.carriedCash, state.harvestLevel, Boolean(state.feverActive));
     for (const worker of state.workers) {
       const rig = this.workerRigs.get(worker.id);
-      if (rig) this.placeActor(rig, worker, state.time, false, worker.cashCarry ?? 0, 0, false);
+      if (rig) this.placeActor(rig, worker, state.time, state.dt, false, worker.cashCarry ?? 0, 0, false);
     }
   }
 
@@ -99,9 +101,11 @@ export class ActorView {
     }
     const fill = Math.min(1.35, state.cashPile / Math.max(1, CASH_PILE_CAP));
     const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(Math.min(1, fill) * 64)));
+    this.cashShown = damp(this.cashShown, bundles, 9, state.dt);
     const cols = 4;
     for (let i = 0; i < 64; i++) {
-      if (i >= bundles) {
+      const shown = Math.min(1, this.cashShown - i);
+      if (shown <= 0.02) {
         dummy.scale.set(0, 0, 0);
         dummy.position.set(0, -10, 0);
       } else {
@@ -114,7 +118,7 @@ export class ActorView {
           wz(CASH_PAD.y + CASH_PAD.h / 2) + (row - 1) * 0.38,
         );
         dummy.rotation.set(0, (i % 2) * 0.08, 0);
-        dummy.scale.set(1, 1, 1);
+        dummy.scale.setScalar(shown);
       }
       dummy.updateMatrix();
       this.cashPileMesh.setMatrixAt(i, dummy.matrix);
@@ -127,7 +131,8 @@ export class ActorView {
     let cashN = 0;
     let itemN = 0;
     for (const fly of state.flies) {
-      const u = Math.min(1, fly.t / fly.dur);
+      const t = Math.min(1, fly.t / fly.dur);
+      const u = t * t * (3 - 2 * t);
       const x = fly.fromX + (fly.toX - fly.fromX) * u;
       const y = fly.fromY + (fly.toY - fly.fromY) * u;
       const h = Math.sin(Math.PI * u) * fly.arc;
@@ -167,13 +172,10 @@ export class ActorView {
       if (!rig) continue;
       const pop = world.advancePop(machine.kind, state.dt);
       rig.scale.setScalar(pop);
-      rig.position.set(wx(machine.x), 0, wz(machine.y));
-      rig.rotation.y = -machine.angle;
-      rig.traverse((o) => {
-        if (o.name === 'wheel' && o instanceof THREE.Mesh) o.rotateY(0.28);
-      });
+      const motion = glide(rig, machine.x, machine.y, Math.PI / 2 - machine.angle, state.dt);
+      rollWheels(rig, motion, state.dt);
       const reel = rig.getObjectByName('reel');
-      if (reel) reel.rotation.x = state.time * 8;
+      if (reel) reel.rotation.x += state.dt * 8 * Math.min(1, motion.speed / 3);
     }
   }
 
@@ -215,32 +217,27 @@ export class ActorView {
     rig: THREE.Group,
     actor: Actor,
     time: number,
+    dt: number,
     isPlayer: boolean,
     carriedCash: number,
     harvestLevel: number,
     feverActive: boolean,
   ): void {
-    const moving = Math.hypot(actor.x - (rig.userData.lx ?? actor.x), actor.y - (rig.userData.ly ?? actor.y)) > 0.4;
-    rig.userData.lx = actor.x;
-    rig.userData.ly = actor.y;
-    const bob = moving ? Math.abs(Math.sin(time * 10)) * 0.06 : 0;
-    rig.position.set(wx(actor.x), bob, wz(actor.y));
-    rig.rotation.y = Math.PI / 2 - actor.facing;
-
-    const leftLeg = rig.getObjectByName('leftLeg');
-    const rightLeg = rig.getObjectByName('rightLeg');
-    const leftArm = rig.getObjectByName('leftArm');
+    const motion = glide(rig, actor.x, actor.y, Math.PI / 2 - actor.facing, dt, isPlayer ? 0 : 20);
     const rightArm = rig.getObjectByName('rightArm');
+    const armBefore = rightArm?.rotation.x ?? 0;
+    walk(rig, motion, dt);
+    if (rightArm) {
+      const armGoal = actor.swing > 0 ? -1.4 + actor.swing * 1.6 : rightArm.rotation.x;
+      rightArm.rotation.x = damp(armBefore, armGoal, 26, dt);
+    }
     const tool = rig.getObjectByName('tool');
-    const swing = moving ? Math.sin(time * 10) * 0.55 : 0;
-    if (leftLeg) leftLeg.rotation.x = swing;
-    if (rightLeg) rightLeg.rotation.x = -swing;
-    if (leftArm) leftArm.rotation.x = -swing * 0.8;
-    if (rightArm) rightArm.rotation.x = actor.swing > 0 ? -1.4 + actor.swing * 1.6 : swing * 0.8;
     if (tool) {
       const sweeping = harvestLevel >= 1 ? 1.35 : 1;
-      tool.rotation.x = actor.swing > 0 ? -1.1 * sweeping + (1 - actor.swing) * 1.8 : 0.15;
-      tool.rotation.z = actor.swing > 0 && harvestLevel >= 1 ? Math.sin((1 - actor.swing) * Math.PI) * 0.8 : 0;
+      const pitch = actor.swing > 0 ? -1.1 * sweeping + (1 - actor.swing) * 1.8 : 0.15;
+      const roll = actor.swing > 0 && harvestLevel >= 1 ? Math.sin((1 - actor.swing) * Math.PI) * 0.8 : 0;
+      tool.rotation.x = damp(tool.rotation.x, pitch, 26, dt);
+      tool.rotation.z = damp(tool.rotation.z, roll, 26, dt);
       if (isPlayer) this.tintFeverTool(tool, feverActive, time);
     }
     const orbit = rig.getObjectByName('orbitTools');
@@ -257,7 +254,7 @@ export class ActorView {
 
     const stack = rig.getObjectByName('stack') as THREE.Group | undefined;
     const cashStack = rig.getObjectByName('cashStack') as THREE.Group | undefined;
-    if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 18 : 8);
+    if (stack) this.rebuildCarry(stack, actor.carry, isPlayer ? 18 : 8, dt);
     if (cashStack && (isPlayer || carriedCash > 0)) this.rebuildCashCarry(cashStack, carriedCash);
 
     if (!isPlayer && stack) {
@@ -285,7 +282,7 @@ export class ActorView {
     });
   }
 
-  private rebuildCarry(group: THREE.Group, carry: Actor['carry'], cap: number): void {
+  private rebuildCarry(group: THREE.Group, carry: Actor['carry'], cap: number, dt: number): void {
     const n = Math.min(cap, carry.length);
     while (group.children.length > n) {
       const child = group.children.pop();
@@ -307,6 +304,7 @@ export class ActorView {
         group.add(mesh);
       }
       mesh.position.set((i % 2) * 0.1 - 0.05, 0.08 + Math.floor(i / 2) * 0.14, 0);
+      mesh.scale.setScalar(growIn(mesh, dt, 0.22));
     }
   }
 

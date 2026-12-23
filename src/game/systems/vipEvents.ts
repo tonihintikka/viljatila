@@ -1,4 +1,5 @@
-import { CASH_PAD, ITEMS, LOADING_BAY, ROAD_LEFT, ROAD_RIGHT } from '../config';
+import { CASH_PAD, ITEMS, LOADING_BAY, ROAD_RIGHT } from '../config';
+import { DRIVE_LEFT, DRIVE_RIGHT, drive } from './driving';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { ItemId } from '../types';
@@ -22,6 +23,7 @@ export interface VipTruckState {
   x: number;
   y: number;
   facing: number;
+  speed?: number;
   fromLeft: boolean;
   item: ItemId;
   remaining: number;
@@ -155,7 +157,7 @@ function updateVipTruck(state: GameState, dt: number): void {
     return;
   }
   if (vip.phase === 'arrive') {
-    moveVip(vip, LOADING_BAY.x + 64, LOADING_BAY.y + 8, 168, dt);
+    drive(vip, { x: LOADING_BAY.x + 64, y: LOADING_BAY.y + 8 }, 280, true, dt);
     if (dist(vip.x, vip.y, LOADING_BAY.x + 64, LOADING_BAY.y + 8) <= 8) {
       vip.phase = 'parked';
       vip.remaining = VIP_PARK_SECONDS;
@@ -172,8 +174,8 @@ function updateVipTruck(state: GameState, dt: number): void {
     return;
   }
   if (vip.phase === 'depart') {
-    const exit = vip.fromLeft ? ROAD_LEFT : ROAD_RIGHT;
-    moveVip(vip, exit.x, exit.y, 176, dt);
+    const exit = vip.fromLeft ? DRIVE_RIGHT : DRIVE_LEFT;
+    drive(vip, exit, 290, false, dt);
     if (dist(vip.x, vip.y, exit.x, exit.y) <= 18) {
       state.vipEvents.vip = emptyVipTruck();
       state.vipEvents.vipCd = VIP_INTERVAL_MIN + Math.random() * (VIP_INTERVAL_MAX - VIP_INTERVAL_MIN);
@@ -185,7 +187,7 @@ function spawnVip(state: GameState): void {
   const pool = vipProductPool(state);
   const item = pool[Math.floor(Math.random() * pool.length)] ?? 'vehna';
   const fromLeft = Math.random() < 0.5;
-  const start = fromLeft ? ROAD_LEFT : ROAD_RIGHT;
+  const start = fromLeft ? DRIVE_LEFT : DRIVE_RIGHT;
   state.vipEvents.vip = {
     active: true,
     phase: 'arrive',
@@ -242,6 +244,7 @@ function tryVipDelivery(state: GameState): void {
 function departVip(state: GameState, served: boolean): void {
   const vip = state.vipEvents.vip;
   vip.phase = 'depart';
+  vip.speed = 0;
   if (!served) {
     state.floaters.push({
       x: vip.x,
@@ -251,17 +254,6 @@ function departVip(state: GameState, served: boolean): void {
       color: '#ffe08a',
     });
   }
-}
-
-function moveVip(vip: VipTruckState, tx: number, ty: number, speed: number, dt: number): void {
-  const dx = tx - vip.x;
-  const dy = ty - vip.y;
-  const d = Math.hypot(dx, dy);
-  if (d <= 0.001) return;
-  vip.facing = Math.atan2(dy, dx);
-  const step = Math.min(d, speed * dt);
-  vip.x += (dx / d) * step;
-  vip.y += (dy / d) * step;
 }
 
 export function vipHud(state: GameState): { active: boolean; label: string; progress: number } {

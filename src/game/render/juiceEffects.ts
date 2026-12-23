@@ -218,13 +218,15 @@ export class JuiceEffects {
     const stack = playerRig.getObjectByName('stack') as THREE.Group | undefined;
     const cashStack = playerRig.getObjectByName('cashStack') as THREE.Group | undefined;
     const moving = Math.hypot(state.player.x - this.lastPlayer.x, state.player.y - this.lastPlayer.y) > 0.35;
-    const turn = state.player.facing - this.lastFacing;
+    const turned = state.player.facing - this.lastFacing;
+    const turn = Math.atan2(Math.sin(turned), Math.cos(turned));
     this.lastFacing = state.player.facing;
     const height = 1 + Math.min(1.4, state.player.carry.length / 10);
     this.sway.vx += (-this.sway.x * 16 - this.sway.vx * 5.4 + turn * 10 * height) * Math.min(0.05, state.dt);
     this.sway.vz += (-this.sway.z * 16 - this.sway.vz * 5.4 + (moving ? 0.55 * height : 0)) * Math.min(0.05, state.dt);
-    this.sway.x += this.sway.vx;
-    this.sway.z += this.sway.vz;
+    const frames = Math.min(3, state.dt * 60);
+    this.sway.x += this.sway.vx * frames;
+    this.sway.z += this.sway.vz * frames;
     const lagX = THREE.MathUtils.clamp(this.sway.x, -0.28, 0.28);
     const lagZ = THREE.MathUtils.clamp(this.sway.z, -0.22, 0.22);
     if (stack) {

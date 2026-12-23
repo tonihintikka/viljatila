@@ -1,11 +1,12 @@
 import * as THREE from 'three';
-import { wx, wz } from '../config';
 import { bundleGeometry, makeCustomer, makeFreightTruck, makeTruck, makeVan } from '../models';
 import { disposeRig } from './gfx';
+import { glide, growIn, rollWheels, walk } from './motion';
 import type { RenderState } from './types';
 
 export class BuyerView {
   private buyerRigs = new Map<number, THREE.Group>();
+  private leaving = new Set<THREE.Group>();
 
   sync(state: RenderState, scene: THREE.Scene): void {
     const liveBuyers = new Set(state.buyers.map((b) => b.id));
@@ -28,10 +29,16 @@ export class BuyerView {
     }
     for (const [id, rig] of this.buyerRigs) {
       if (!liveBuyers.has(id)) {
-        scene.remove(rig);
-        disposeRig(rig);
+        this.leaving.add(rig);
         this.buyerRigs.delete(id);
       }
+    }
+    for (const rig of this.leaving) {
+      rig.scale.multiplyScalar(Math.exp(-12 * state.dt));
+      if (rig.scale.x > 0.05) continue;
+      scene.remove(rig);
+      disposeRig(rig);
+      this.leaving.delete(rig);
     }
   }
 
@@ -39,25 +46,15 @@ export class BuyerView {
     for (const buyer of state.buyers) {
       const rig = this.buyerRigs.get(buyer.id);
       if (!rig) continue;
-      const moving = buyer.phase !== 'buy';
-      rig.position.set(wx(buyer.x), 0, wz(buyer.y));
-      rig.rotation.y = Math.PI / 2 - buyer.facing;
+      const motion = glide(rig, buyer.x, buyer.y, Math.PI / 2 - buyer.facing, state.dt);
+      const size = buyer.kind === 'vientirekka' ? 1.18 : 1;
+      rig.scale.setScalar(size * growIn(rig, state.dt));
       if (buyer.kind === 'asiakas') {
-        const swing = moving ? Math.sin(state.time * 10 + buyer.id) * 0.55 : 0;
-        const leftLeg = rig.getObjectByName('leftLeg');
-        const rightLeg = rig.getObjectByName('rightLeg');
-        const leftArm = rig.getObjectByName('leftArm');
-        const rightArm = rig.getObjectByName('rightArm');
-        if (leftLeg) leftLeg.rotation.x = swing;
-        if (rightLeg) rightLeg.rotation.x = -swing;
-        if (leftArm) leftArm.rotation.x = -swing * 0.7;
-        if (rightArm) rightArm.rotation.x = swing * 0.7;
+        walk(rig, motion, state.dt, 0.7);
         const bag = rig.getObjectByName('bag');
         if (bag) bag.visible = buyer.carrying;
       } else {
-        rig.traverse((o) => {
-          if (o.name === 'wheel' && o instanceof THREE.Mesh && moving) o.rotateY(0.28);
-        });
+        rollWheels(rig, motion, state.dt);
         const cargo = rig.getObjectByName('cargo') as THREE.Group | undefined;
         if (cargo) {
           const want = buyer.carrying || buyer.phase === 'buy' ? (buyer.kind === 'kuormaauto' ? 6 : 4) : 0;
