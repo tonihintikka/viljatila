@@ -3,17 +3,17 @@ import type { GameState } from '../state';
 import type { CropId, ItemId, Stalk } from '../types';
 import { noteGoldenHarvest } from './achievements';
 import { burst } from './fx';
-import { noteContractGolden } from './sessionContracts';
 
 export const GOLDEN_CHANCE = 0.05;
 export const GOLDEN_YIELD = 5;
 
 export interface GoldenCropState {
   harvested: number;
+  held: Partial<Record<ItemId, number>>;
 }
 
 export function emptyGoldenCrops(harvested = 0): GoldenCropState {
-  return { harvested: Math.max(0, Math.floor(harvested)) };
+  return { harvested: Math.max(0, Math.floor(harvested)), held: {} };
 }
 
 export function seedGoldenCrops(state: GameState): void {
@@ -81,9 +81,25 @@ export function harvestGoldenIfNeeded(state: GameState, crop: CropId, stalk: Sta
   if (!byPlayer) return;
   state.golden.harvested += 1;
   noteGoldenHarvest(state);
-  noteContractGolden(state);
+  state.golden.held[crop] = (state.golden.held[crop] ?? 0) + GOLDEN_YIELD;
   state.audio.goldenHarvest();
-  state.ui.showToast(`Kultakasvi! ${GOLDEN_YIELD} × ${name} reppuun`);
+  const ordered = state.contracts.slots.some((slot) => slot.kind === 'golden' && slot.item === crop && slot.progress < slot.needed);
+  state.ui.showToast(ordered ? `Kultakasvi! Vie ${GOLDEN_YIELD} × ${name} kojulle kultaiseen tilaukseen` : `Kultakasvi! ${GOLDEN_YIELD} × ${name} reppuun`);
+}
+
+export function hasGoldenGood(state: GameState, item: ItemId): boolean {
+  return (state.golden.held[item] ?? 0) > 0;
+}
+
+export function takeGoldenGood(state: GameState, item: ItemId): void {
+  state.golden.held[item] = Math.max(0, (state.golden.held[item] ?? 0) - 1);
+}
+
+export function clampGoldenGoods(state: GameState): void {
+  for (const item of Object.keys(state.golden.held) as ItemId[]) {
+    const carried = state.player.carry.filter((good) => good === item).length;
+    state.golden.held[item] = Math.min(state.golden.held[item] ?? 0, carried);
+  }
 }
 
 export function serializeGoldenFields(state: GameState): Record<string, number[]> {

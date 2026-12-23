@@ -17,6 +17,7 @@ import { itemValue, shopStockCount, takeShopGood } from './economy';
 import { completeExport } from './exporting';
 import { burst, spawnFly } from './fx';
 import { farmLevel } from './progression';
+import { payOrder } from './sessionContracts';
 import { addCashToPile, cashPileFull } from './treasury';
 
 const STALL_CUSTOMER_HARD_CAP = 14;
@@ -92,7 +93,7 @@ export function updateMarket(state: GameState, dt: number): void {
         buyer.wait = Math.max(buyer.wait, 0.3);
         continue;
       }
-      if (!buyer.shop && state.marketStock.length === 0) {
+      if (!buyer.shop && !buyer.orderId && state.marketStock.length === 0) {
         buyer.wait = Math.min(buyer.wait, 0.18);
       }
       buyer.wait -= dt;
@@ -213,6 +214,10 @@ function buyerTarget(state: GameState, buyer: Buyer): { x: number; y: number } {
 }
 
 function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
+  if (buyer.orderId) {
+    payOrder(state, buyer);
+    return;
+  }
   if (buyer.shop) {
     const item = takeShopGood(state);
     if (!item) return;

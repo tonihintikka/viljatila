@@ -19,7 +19,6 @@ import { addCashToPile, cashPileFull, cashPileNearlyFull, cashPileRatio } from '
 import { burst, spawnFly } from './fx';
 import { spawnBuyer } from './market';
 import { farmLevel } from './progression';
-import { noteContractRush } from './sessionContracts';
 import { noteRushCompleted, noteRushFailed, rushHudLabel } from './vipEvents';
 
 const WAKE_RADIUS = 46;
@@ -172,7 +171,6 @@ function startRush(state: GameState): void {
 function completeRush(state: GameState): void {
   const bonus = noteRushCompleted(state, state.rush.bonus);
   const added = addCashToPile(state, bonus);
-  noteContractRush(state);
   spawnFly(
     state,
     'cash',

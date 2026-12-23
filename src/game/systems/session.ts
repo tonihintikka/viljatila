@@ -20,6 +20,7 @@ export function serializeSession(state: GameState): unknown {
     crate: state.weatherFx.crate,
     boost: state.weatherFx.boost,
     combo: state.combo,
+    goldenHeld: state.golden.held,
     cooldowns: Object.fromEntries(COOLDOWNS.map((key) => [key, state[key]])),
   };
 }
@@ -53,6 +54,9 @@ export function restoreSession(state: GameState, session: unknown): void {
   }
   applyCrateCapacity(state);
   merge(state.combo, saved.combo, ['combo', 'sinceHarvest', 'feverLeft', 'feverMeter']);
+  for (const [item, n] of Object.entries(asRow(saved.goldenHeld) ?? {})) {
+    if (isItem(item) && typeof n === 'number' && n > 0) state.golden.held[item] = Math.floor(n);
+  }
   merge(state, saved.cooldowns, [...COOLDOWNS]);
 }
 

@@ -6,7 +6,6 @@ import { noteCropHarvest } from './achievements';
 import { notePlayerHarvest } from './comboFever';
 import { burst } from './fx';
 import { harvestGoldenIfNeeded, noteStalkGrowth, seedGoldenCrops } from './goldenCrops';
-import { noteContractHarvest } from './sessionContracts';
 import { weatherGrowMul } from './weatherAndCrates';
 
 export function makeStalks(field: Field): Stalk[] {
@@ -93,7 +92,6 @@ export function updateHarvest(
     noteCropHarvest(state, hit.field.crop);
     if (actor === state.player) {
       notePlayerHarvest(state, hit.field.crop, hit.stalk.x, hit.stalk.y, golden);
-      noteContractHarvest(state, hit.field.crop);
       if (state.harvestPops.length > 24) state.harvestPops.shift();
       state.harvestPops.push({
         item: hit.field.crop,

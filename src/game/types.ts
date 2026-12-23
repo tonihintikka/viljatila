@@ -258,6 +258,7 @@ export interface Buyer {
   rush?: boolean;
   shop?: boolean;
   exportJob?: boolean;
+  orderId?: string;
   item?: ItemId;
   speed?: number;
 }
@@ -388,7 +389,7 @@ export interface HudSnapshot {
   boostActive: boolean;
   boostLabel: string;
   contractsReady: number;
-  contracts: { label: string; progress: number; needed: number; reward: number }[];
+  contracts: { label: string; progress: number; needed: number; reward: number; golden: boolean }[];
   bookUnread: number;
   bookBonusLabel: string;
   estateName: string;

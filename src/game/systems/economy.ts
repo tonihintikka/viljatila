@@ -24,7 +24,8 @@ import { feverValueMul } from './comboFever';
 import { noteSale } from './duties';
 import { spawnFly } from './fx';
 import { chainMul } from './prestige';
-import { noteContractDeliver } from './sessionContracts';
+import { hasGoldenGood, takeGoldenGood } from './goldenCrops';
+import { deliverToOrder } from './sessionContracts';
 
 const SHOP_GOODS: ItemId[] = ['leipa', 'oljy', 'tilajuoma', 'mansikka', 'auringonkukka'];
 
@@ -41,21 +42,44 @@ export function itemValue(state: GameState, item: ItemId, shop = false): number 
   return Math.round(ITEMS[item].value * saleMultiplier(state) * shopMul * feverValueMul(state));
 }
 
+function sellToOrder(state: GameState, actor: Pick<Actor, 'x' | 'y' | 'carry'>): boolean {
+  const item = actor.carry[actor.carry.length - 1];
+  // A new player's first load sells straight away so the first cash is not held up by an order.
+  if (state.prestige.lifetimeRevenue <= 0) return false;
+  if (state.rush.active && state.rush.item === item) return false;
+  const order = deliverToOrder(state, item, hasGoldenGood(state, item));
+  if (!order) return false;
+  actor.carry.pop();
+  if (order.kind === 'golden') takeGoldenGood(state, item);
+  noteSoldGood(state, item);
+  spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
+  state.floaters.push({
+    x: actor.x,
+    y: actor.y - 30,
+    text: `Tilaus ${order.progress}/${order.needed}`,
+    life: 0.7,
+    color: order.kind === 'golden' ? '#ffd24a' : '#9dffb0',
+  });
+  state.audio.dropOff();
+  state.audio.stack('grain');
+  return true;
+}
+
 export function updateSell(state: GameState, actor: Pick<Actor, 'x' | 'y' | 'carry'>, dt: number, fromPlayer: boolean): void {
   if (!inRect(actor.x, actor.y, SELL_ZONE, 8) || actor.carry.length === 0) return;
-  if (state.marketStock.length >= MARKET_STACK_CAP) return;
   if (fromPlayer) {
     state.sellCd -= dt;
     if (state.sellCd > 0) return;
     state.sellCd = 0.07;
+    if (sellToOrder(state, actor)) return;
   }
+  if (state.marketStock.length >= MARKET_STACK_CAP) return;
   const item = actor.carry.pop();
   if (!item) return;
   state.marketStock.push({ item, age: 0 });
   noteSoldGood(state, item);
   if (fromPlayer) {
     noteSale(state, item);
-    noteContractDeliver(state, item);
   }
   spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
   const fever = fromPlayer && feverValueMul(state) > 1;
