@@ -1,7 +1,9 @@
 import { CASH_PAD, ITEMS } from '../config';
 import type { GameState } from '../state';
 import type { CropId, ItemId, SavedContract } from '../types';
+import { saleMultiplier } from './economy';
 import { burst, spawnFly } from './fx';
+import { farmLevel } from './progression';
 import { addCashToPile } from './treasury';
 
 export type ContractKind = 'harvest' | 'deliver' | 'golden' | 'cash' | 'rush' | 'deposit';
@@ -163,7 +165,7 @@ function fillContractSlot(state: GameState): void {
     item: pick.item,
     needed: pick.needed,
     progress: 0,
-    reward: pick.reward,
+    reward: Math.round(pick.reward * saleMultiplier(state) * (1 + (farmLevel(state) - 1) * 0.12)),
     label: pick.label,
   });
 }

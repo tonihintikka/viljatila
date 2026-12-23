@@ -634,6 +634,36 @@ button,
   color: #2f6a28;
 }
 
+.chain {
+  padding: 10px 0;
+  border-bottom: 1px solid rgba(29, 42, 22, 0.12);
+}
+
+.chain-steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+  align-items: center;
+  margin: 6px 0;
+  font-size: 13px;
+}
+
+.chain-step {
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: rgba(29, 42, 22, 0.08);
+  border-left: 4px solid var(--item, #6b3e12);
+}
+
+.chain-step.locked {
+  opacity: 0.5;
+}
+
+.chain-note {
+  display: block;
+  font-size: 13px;
+}
+
 #prestige-confirm {
   background: rgba(61, 122, 50, 0.08);
   padding: 10px;
@@ -818,12 +848,6 @@ button,
   font: inherit;
   font-weight: 800;
   cursor: pointer;
-}
-
-.return-kicker {
-  margin: 0 0 8px;
-  font-weight: 800;
-  color: #3d7a32;
 }
 
 .danger-btn {

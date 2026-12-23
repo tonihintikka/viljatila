@@ -78,10 +78,8 @@ export class SceneRig {
   }
 
   updateCamera(state: RenderState): void {
-    const focus = state.cameraFocus;
-    const focusing = Boolean(focus && focus.left > 0);
-    let fx = focusing && focus ? focus.x : state.player.x;
-    let fy = focusing && focus ? focus.y : state.player.y;
+    let fx = state.player.x;
+    let fy = state.player.y;
     if (this.cameraPreset === 'field') {
       fx = 850;
       fy = 735;

@@ -68,10 +68,11 @@ import {
   updateWeatherAndCrates,
   weatherHud,
 } from './systems/weatherAndCrates';
+import { restoreSession, serializeSession } from './systems/session';
 import { spawnBuyer, updateMarket } from './systems/market';
+import { productFlows } from './systems/chains';
 import { cameraRelativeMove, moveActor } from './systems/movement';
 import {
-  applyOffline,
   applyPadSave,
   buyCashCourier,
   buyLicense,
@@ -87,6 +88,8 @@ import { spendableCash, updateCashPickup, updateOfficeDeposit } from './systems/
 import { updateMachines, updateWorkers } from './systems/workers';
 import type { BuyerKind, SaveData } from './types';
 import { GameUI } from './ui';
+
+const CELEBRATION_ZOOM = 1.25;
 
 export class Game {
   private renderer: GameRenderer;
@@ -134,8 +137,6 @@ export class Game {
       achievements: applySavedAchievements(save),
       foreman: emptyForeman(save.foremanLevel ?? save.pads['unlock-tyonjohtaja']?.level ?? 0),
       prestige: prestigeFromSave(save),
-      cameraFocus: null,
-      sparkleCash: 0,
       mill: { ...save.mill },
       bakery: { ...save.bakery },
       oilPress: { ...save.oilPress },
@@ -164,6 +165,7 @@ export class Game {
       shopCd: 1.2,
       rushCd: 14,
       cashWarnCd: 0,
+      celebrate: 0,
       workshopArmed: false,
       licenseArmed: false,
       nextWorkerId: 1,
@@ -183,11 +185,11 @@ export class Game {
     buildFields(this.state);
     createWorldPads(this.state);
     applyPadSave(this.state);
+    restoreSession(this.state);
     seedSessionContracts(this.state);
     scanPrestigeStars(this.state);
     catchUpAchievements(this.state);
     this.bindUi();
-    this.ui.onReturnCollect = () => this.beginReturnCeremony();
     this.renderer = new GameRenderer(canvas);
     window.addEventListener('resize', () => this.renderer.resize());
     window.addEventListener('pagehide', () => this.persist());
@@ -197,13 +199,15 @@ export class Game {
       if (document.visibilityState === 'hidden') this.persist();
       else this.resumeFromBackground();
     });
-    applyOffline(this.state);
     this.exposeDebug();
   }
 
   start(): void {
     if (this.running) return;
     this.running = true;
+    if (this.state.save.tutorialDone) {
+      this.ui.showToast(`Jatkat siitä mihin jäit · ${(unlockGoal(this.state) ?? trackGoal(this.state)).label}`);
+    }
     this.last = performance.now();
     const loop = (now: number) => {
       const dt = Math.max(0, Math.min(0.05, (now - this.last) / 1000));
@@ -228,6 +232,11 @@ export class Game {
     document.getElementById('chip-stars')!.addEventListener('click', () => this.openPrestige());
     this.ui.bindBook(() => this.openBook());
     this.ui.bindPrestige(() => this.confirmPrestige());
+    document.getElementById('btn-chains')!.addEventListener('click', () => {
+      this.ui.close('modal-farm');
+      this.ui.renderChains(state);
+      this.ui.open('modal-chains');
+    });
     document.getElementById('btn-settings')!.addEventListener('click', () => {
       document.getElementById('reset-confirm')!.hidden = true;
       this.ui.close('modal-farm');
@@ -329,7 +338,7 @@ export class Game {
     updateWeatherAndCrates(state, dt);
     updateSessionContracts(state, dt);
     updateFx(state, dt);
-    this.updateCameraFocus(dt);
+    state.celebrate = Math.max(0, state.celebrate - dt);
     const task = trackGoal(state);
     const goal = unlockGoal(state) ?? task;
     const combo = comboHud(state);
@@ -424,21 +433,6 @@ export class Game {
     state.player.harvestCd = Math.max(0, state.player.harvestCd - dt);
   }
 
-  private updateCameraFocus(dt: number): void {
-    const state = this.state;
-    state.sparkleCash = Math.max(0, state.sparkleCash - dt);
-    if (!state.cameraFocus) return;
-    state.cameraFocus.left -= dt;
-    if (state.cameraFocus.left <= 0) state.cameraFocus = null;
-  }
-
-  private beginReturnCeremony(): void {
-    const cashX = 950;
-    const cashY = 574;
-    this.state.cameraFocus = { x: cashX, y: cashY, left: 1.2, duration: 1.2 };
-    this.state.sparkleCash = 1.2;
-  }
-
   private persist(): void {
     const state = this.state;
     if (!state.persistEnabled) return;
@@ -480,18 +474,18 @@ export class Game {
       starFlags: [...state.prestige.starFlags],
       starBase: state.prestige.starBase,
       foremanLevel: state.foreman.level,
+      session: serializeSession(state),
     };
     writeSave(state.save);
   }
 
   private resumeFromBackground(): void {
     this.last = performance.now();
-    applyOffline(this.state);
   }
 
   private draw(dt: number): void {
     const state = this.state;
-    this.renderer.setZoom(this.input.zoom);
+    this.renderer.setZoom(this.input.zoom * (state.celebrate > 0 ? CELEBRATION_ZOOM : 1));
     this.renderer.render({
       time: this.time,
       dt,
@@ -506,10 +500,9 @@ export class Game {
       pops: state.pops,
       harvestPops: state.harvestPops,
       feverActive: feverActive(state),
-      cameraFocus: state.cameraFocus,
-      sparkleCash: state.sparkleCash > 0,
       goalProgress: trackGoal(state),
       ghostPad: ghostPad(state),
+      flows: productFlows(state),
       buyers: state.buyers,
       marketStock: state.marketStock.length,
       marketGoods: state.marketStock.map((good) => good.item),
@@ -610,6 +603,8 @@ export class Game {
           x: w.x,
           y: w.y,
           cashCarry: w.cashCarry ?? 0,
+          carry: w.carry.length,
+          capacity: w.capacity,
         })),
         cashCouriers: cashCourierLevel(state),
         machines: state.machines.map((m) => ({ kind: m.kind, needService: m.needService, x: m.x, y: m.y })),
@@ -735,10 +730,7 @@ export class Game {
       },
       ageSave: (seconds: number) => {
         state.save.lastSave = Date.now() - Math.max(0, seconds) * 1000;
-        applyOffline(state);
-      },
-      collectReturn: () => {
-        document.getElementById('btn-return-collect')?.dispatchEvent(new Event('click'));
+        this.resumeFromBackground();
       },
       disablePersist: () => {
         state.persistEnabled = false;

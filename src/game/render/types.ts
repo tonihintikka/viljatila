@@ -7,7 +7,6 @@ import type {
   FlyFx,
   ItemId,
   Machine,
-  CameraFocus,
   HarvestPopFx,
   NextGoal,
   Particle,
@@ -16,6 +15,7 @@ import type {
   UnlockPad,
   Worker,
 } from '../types';
+import type { ProductFlow } from '../systems/chains';
 import type { GoalProgress } from '../systems/goalTracker';
 
 export interface RenderState {
@@ -38,10 +38,9 @@ export interface RenderState {
   pops: PopFx[];
   harvestPops: HarvestPopFx[];
   feverActive: boolean;
-  cameraFocus: CameraFocus | null;
-  sparkleCash: boolean;
   goalProgress: GoalProgress | null;
   ghostPad: UnlockPad | null;
+  flows: ProductFlow[];
   millUnlocked: boolean;
   bakeryUnlocked: boolean;
   oilUnlocked: boolean;

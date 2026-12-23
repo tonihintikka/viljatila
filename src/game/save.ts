@@ -197,6 +197,7 @@ export function loadSave(): SaveData {
       starFlags: sanitizeStarFlags(parsed.starFlags),
       starBase: parsed.starBase === undefined ? undefined : sanitizeCashPile(parsed.starBase),
       foremanLevel: sanitizeLevel(parsed.foremanLevel, 3),
+      session: parsed.session,
     };
   } catch {
     return defaultSave();

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { bundleGeometry, makeCustomer, makeFreightTruck, makeTruck, makeVan } from '../models';
+import { bundleGeometry, makeCarryItem, makeCustomer, makeFreightTruck, makeTruck, makeVan } from '../models';
 import { disposeRig } from './gfx';
 import { glide, growIn, rollWheels, walk } from './motion';
 import type { RenderState } from './types';
@@ -50,9 +50,16 @@ export class BuyerView {
       const size = buyer.kind === 'vientirekka' ? 1.18 : 1;
       rig.scale.setScalar(size * growIn(rig, state.dt));
       if (buyer.kind === 'asiakas') {
-        walk(rig, motion, state.dt, 0.7);
+        walk(rig, motion, state.dt, buyer.item ? 0.2 : 0.7);
         const bag = rig.getObjectByName('bag');
-        if (bag) bag.visible = buyer.carrying;
+        if (bag) bag.visible = buyer.carrying && !buyer.item;
+        if (buyer.item && !rig.getObjectByName('purchase')) {
+          const goods = makeCarryItem(buyer.item);
+          goods.name = 'purchase';
+          goods.scale.multiplyScalar(1.5);
+          goods.position.set(0, 0.82, 0.38);
+          rig.add(goods);
+        }
       } else {
         rollWheels(rig, motion, state.dt);
         const cargo = rig.getObjectByName('cargo') as THREE.Group | undefined;

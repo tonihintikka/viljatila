@@ -27,9 +27,6 @@ export class JuiceEffects {
   private primed = false;
   private sway = { x: 0, z: 0, vx: 0, vz: 0 };
   private lastFacing = 0;
-  private sparkle: THREE.Points;
-  private sparkleLife = 0;
-  private sparkleArmed = false;
 
   constructor(scene: THREE.Scene) {
     this.harvestMesh = new THREE.InstancedMesh(
@@ -75,16 +72,6 @@ export class JuiceEffects {
     this.feverTrail.visible = false;
     scene.add(this.feverTrail);
 
-    const sparkGeo = new THREE.BufferGeometry();
-    const sparkPos = new Float32Array(36 * 3);
-    sparkGeo.setAttribute('position', new THREE.BufferAttribute(sparkPos, 3));
-    this.sparkle = new THREE.Points(
-      sparkGeo,
-      new THREE.PointsMaterial({ color: 0xffd24a, size: 0.18, transparent: true, opacity: 0.95 }),
-    );
-    this.sparkle.visible = false;
-    scene.add(this.sparkle);
-
     for (let i = 0; i < CASH_POOL; i++) {
       this.cashBills.push({ active: false, fromX: 0, fromY: 0, t: 0, dur: 0.42, lift: 0.8 });
     }
@@ -101,27 +88,8 @@ export class JuiceEffects {
     this.updateCashBills(state);
     this.updateFever(state);
     this.applyBackpackSway(state, playerRig);
-    this.updateSparkle(state);
     this.lastCashPile = state.cashPile;
     this.lastPlayer = { x: state.player.x, y: state.player.y };
-  }
-
-  maybeSparkle(state: RenderState): void {
-    if (state.sparkleCash && !this.sparkleArmed) {
-      this.sparkleArmed = true;
-      this.burstCashSparkle(state.cameraFocus?.x ?? 950, state.cameraFocus?.y ?? 574);
-    }
-    if (!state.sparkleCash) this.sparkleArmed = false;
-  }
-
-  burstCashSparkle(x: number, y: number): void {
-    const pos = this.sparkle.geometry.getAttribute('position') as THREE.BufferAttribute;
-    for (let i = 0; i < 36; i++) {
-      pos.setXYZ(i, wx(x) + (Math.random() - 0.5) * 2.4, 0.4 + Math.random() * 1.6, wz(y) + (Math.random() - 0.5) * 2.4);
-    }
-    pos.needsUpdate = true;
-    this.sparkle.visible = true;
-    this.sparkleLife = 1.2;
   }
 
   private spawnCashMagnet(state: RenderState): void {
@@ -237,17 +205,6 @@ export class JuiceEffects {
       cashStack.rotation.z = lagX * 0.75;
       cashStack.rotation.x = lagZ * 0.75;
     }
-  }
-
-  private updateSparkle(state: RenderState): void {
-    if (this.sparkleLife <= 0) {
-      this.sparkle.visible = false;
-      return;
-    }
-    this.sparkleLife -= state.dt;
-    this.sparkle.rotation.y += state.dt * 1.8;
-    const mat = this.sparkle.material as THREE.PointsMaterial;
-    mat.opacity = Math.max(0, this.sparkleLife / 1.2);
   }
 }
 

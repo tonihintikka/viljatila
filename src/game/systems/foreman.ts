@@ -72,7 +72,7 @@ function foremanTier(level: number): number {
 }
 
 export function foremanSpeed(level: number): number {
-  return [165, 192, 220][foremanTier(level) - 1];
+  return [100, 112, 124][foremanTier(level) - 1];
 }
 
 export function foremanRadius(level: number): number {

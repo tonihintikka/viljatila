@@ -2,7 +2,6 @@ import { CROPS, FIELD_DEFS } from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Actor, Field, Stalk } from '../types';
-import { noteWorkerCycle } from './duties';
 import { noteCropHarvest } from './achievements';
 import { notePlayerHarvest } from './comboFever';
 import { burst } from './fx';
@@ -112,12 +111,15 @@ export function updateHarvest(
   if (actor === state.player) {
     state.audio.swish();
     state.audio.stack('grain');
-  } else if ('kind' in actor) {
-    noteWorkerCycle(actor as GameState['workers'][number]);
   }
 }
 
-export function nearestRipe(state: GameState, x: number, y: number): Stalk | null {
+export function nearestRipe(
+  state: GameState,
+  x: number,
+  y: number,
+  accept: (stalk: Stalk) => boolean = () => true,
+): Stalk | null {
   let best: Stalk | null = null;
   let bestD = Infinity;
   for (const field of state.fields) {
@@ -125,7 +127,7 @@ export function nearestRipe(state: GameState, x: number, y: number): Stalk | nul
     for (const stalk of field.stalks) {
       if (stalk.growth < 1) continue;
       const d = dist(x, y, stalk.x, stalk.y);
-      if (d < bestD) {
+      if (d < bestD && accept(stalk)) {
         bestD = d;
         best = stalk;
       }

@@ -130,6 +130,7 @@ export interface Worker extends Actor {
   workCycles: number;
   boost: number;
   cashCarry: number;
+  dropAt?: string;
 }
 
 export type MachineKind = 'traktori' | 'puimuri' | 'kuljetusauto' | 'kylvokone';
@@ -229,13 +230,6 @@ export interface HarvestPopFx {
   dur: number;
 }
 
-export interface CameraFocus {
-  x: number;
-  y: number;
-  left: number;
-  duration: number;
-}
-
 export interface PopFx {
   id: string;
   x: number;
@@ -260,6 +254,7 @@ export interface Buyer {
   rush?: boolean;
   shop?: boolean;
   exportJob?: boolean;
+  item?: ItemId;
   speed?: number;
 }
 
@@ -332,6 +327,7 @@ export interface SaveData {
   starFlags?: string[];
   starBase?: number;
   foremanLevel?: number;
+  session?: unknown;
 }
 
 export interface SavedAchievements {

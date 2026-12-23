@@ -16,10 +16,10 @@ import {
 } from './config';
 import type { HudSnapshot, LicenseId, Licenses, UpgradeId, Upgrades } from './types';
 import type { GameState } from './state';
+import { renderChainList } from './ui/chainList';
 import { AchievementBookUi } from './ui/achievementBook';
 import { ICONS } from './ui/icons';
 import { PrestigeModalUi } from './ui/prestigeModal';
-import { ReturnCard } from './ui/returnCard';
 import { SessionContractsUi } from './ui/sessionContracts';
 import { GameToast } from './ui/toast';
 
@@ -34,7 +34,6 @@ export class GameUI {
   readonly hintEl = document.getElementById('hint')!;
   readonly upgradeList = document.getElementById('upgrade-list')!;
   readonly licenseList = document.getElementById('license-list')!;
-  readonly offlineText = document.getElementById('offline-text')!;
   readonly rushEl = document.getElementById('rush-banner')!;
   readonly rushText = document.getElementById('rush-text')!;
   readonly rushFill = document.getElementById('rush-fill')!;
@@ -46,7 +45,6 @@ export class GameUI {
   readonly comboEl = document.getElementById('combo-hud')!;
   readonly comboLabel = document.getElementById('combo-label')!;
   readonly comboFill = document.getElementById('combo-fill')!;
-  readonly returnCard = new ReturnCard();
   readonly toast = new GameToast();
   readonly contractsUi = new SessionContractsUi();
   readonly bookUi = new AchievementBookUi();
@@ -66,7 +64,6 @@ export class GameUI {
   readonly carriedChip = document.getElementById('chip-carried')!;
   readonly coinsChip = document.getElementById('chip-coins')!;
   readonly carryChip = document.getElementById('chip-carry')!;
-  onReturnCollect: (() => void) | null = null;
   onBlockingChange: ((blocked: boolean) => void) | null = null;
   modalOpen = false;
   private lastCarry = -1;
@@ -174,7 +171,7 @@ export class GameUI {
 
   closeAllSheets(): void {
     document.querySelectorAll<HTMLElement>('.modal').forEach((el) => {
-      if (el.id !== 'modal-return') el.hidden = true;
+      el.hidden = true;
     });
     this.contractsUi.close();
     this.syncBlocking();
@@ -267,6 +264,10 @@ export class GameUI {
     this.bookUi.render(state);
   }
 
+  renderChains(state: GameState): void {
+    renderChainList(document.getElementById('chain-list')!, state);
+  }
+
   renderPrestige(state: GameState): void {
     this.prestigeUi.render(state);
   }
@@ -324,20 +325,6 @@ export class GameUI {
     }
   }
 
-  showOffline(seconds: number, coins: number): void {
-    const mins = Math.max(1, Math.round(seconds / 60));
-    this.offlineText.textContent = `Olit poissa noin ${mins} min. Tila tuotti ${coins} € kassalle. Hae rahat Raha-alueelta.`;
-    this.open('modal-offline');
-  }
-
-  showReturn(seconds: number, earned: number, cashPile: number): void {
-    this.returnCard.show({ seconds, earned, cashPile }, () => {
-      this.syncBlocking();
-      this.onReturnCollect?.();
-    });
-    this.syncBlocking();
-  }
-
   private sortDeadlines(hud: HudSnapshot): void {
     const rushFirst = !hud.vipActive || (hud.rushActive && hud.rushRemaining <= hud.vipRemaining);
     if (rushFirst) {
@@ -361,7 +348,7 @@ export class GameUI {
   }
 
   private syncBlocking(): void {
-    this.modalOpen = Boolean(document.querySelector('.modal:not([hidden])')) || this.returnCard.visible;
+    this.modalOpen = Boolean(document.querySelector('.modal:not([hidden])'));
     this.onBlockingChange?.(this.blocking);
   }
 }
