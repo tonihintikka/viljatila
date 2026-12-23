@@ -1,18 +1,29 @@
 import {
   CASH_NEAR_FULL,
   CASH_PAD,
+  CASH_CAP_BASE,
+  CASH_CAP_PER_LEVEL,
   CASH_PICKUP_RADIUS,
-  CASH_PILE_CAP,
   OFFICE_DROP,
 } from '../config';
 import { dist, inRect } from '../math';
 import type { GameState } from '../state';
+import { saleMultiplier } from './economy';
 import { burst, spawnFly } from './fx';
 import { noteRevenue } from './prestige';
+import { farmLevel } from './progression';
 import { noteContractCash, noteContractDeposit } from './sessionContracts';
 
+export function cashPileCap(state: GameState): number {
+  return Math.round((CASH_CAP_BASE + CASH_CAP_PER_LEVEL * farmLevel(state)) * saleMultiplier(state));
+}
+
 export function cashPileRatio(state: GameState): number {
-  return CASH_PILE_CAP <= 0 ? 0 : state.cashPile / CASH_PILE_CAP;
+  return state.cashPile / cashPileCap(state);
+}
+
+export function cashPileFull(state: GameState): boolean {
+  return state.cashPile >= cashPileCap(state);
 }
 
 export function cashPileNearlyFull(state: GameState): boolean {
@@ -45,12 +56,12 @@ export function updateCashPickup(state: GameState, dt: number): void {
   state.cashWarnCd -= dt;
   const cx = CASH_PAD.x + CASH_PAD.w / 2;
   const cy = CASH_PAD.y + CASH_PAD.h / 2;
-  if (cashPileNearlyFull(state) && state.cashWarnCd <= 0) {
+  if (cashPileFull(state) && state.cashWarnCd <= 0) {
     state.cashWarnCd = 2.4;
     state.floaters.push({
       x: cx,
       y: cy - 36,
-      text: 'Kassa täynnä!',
+      text: 'Kassa täynnä – asiakkaat odottavat!',
       life: 1.3,
       color: '#ffe08a',
     });

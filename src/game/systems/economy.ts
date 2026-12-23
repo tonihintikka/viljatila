@@ -41,7 +41,7 @@ export function itemValue(state: GameState, item: ItemId, shop = false): number 
   return Math.round(ITEMS[item].value * saleMultiplier(state) * shopMul * feverValueMul(state));
 }
 
-export function updateSell(state: GameState, actor: Actor, dt: number, fromPlayer: boolean): void {
+export function updateSell(state: GameState, actor: Pick<Actor, 'x' | 'y' | 'carry'>, dt: number, fromPlayer: boolean): void {
   if (!inRect(actor.x, actor.y, SELL_ZONE, 8) || actor.carry.length === 0) return;
   if (state.marketStock.length >= MARKET_STACK_CAP) return;
   if (fromPlayer) {
@@ -52,9 +52,11 @@ export function updateSell(state: GameState, actor: Actor, dt: number, fromPlaye
   const item = actor.carry.pop();
   if (!item) return;
   state.marketStock.push({ item, age: 0 });
-  noteSale(state, item);
   noteSoldGood(state, item);
-  if (fromPlayer) noteContractDeliver(state, item);
+  if (fromPlayer) {
+    noteSale(state, item);
+    noteContractDeliver(state, item);
+  }
   spawnFly(state, 'item', actor.x, actor.y, SELL_ZONE.x + SELL_ZONE.w / 2, SELL_ZONE.y + 18, 0.28, 18, item);
   const fever = fromPlayer && feverValueMul(state) > 1;
   state.floaters.push({

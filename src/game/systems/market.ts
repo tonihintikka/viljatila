@@ -17,7 +17,7 @@ import { itemValue, shopStockCount, takeShopGood } from './economy';
 import { completeExport } from './exporting';
 import { burst, spawnFly } from './fx';
 import { farmLevel } from './progression';
-import { addCashToPile } from './treasury';
+import { addCashToPile, cashPileFull } from './treasury';
 
 const STALL_CUSTOMER_HARD_CAP = 14;
 const SHOP_CUSTOMER_CAP = 7;
@@ -88,6 +88,10 @@ export function updateMarket(state: GameState, dt: number): void {
         }
         continue;
       }
+      if (cashPileFull(state)) {
+        buyer.wait = Math.max(buyer.wait, 0.3);
+        continue;
+      }
       if (!buyer.shop && state.marketStock.length === 0) {
         buyer.wait = Math.min(buyer.wait, 0.18);
       }
@@ -96,7 +100,7 @@ export function updateMarket(state: GameState, dt: number): void {
         completeBuyerPurchase(state, buyer);
         buyer.phase = 'depart';
         buyer.speed = 0;
-        buyer.carrying = true;
+        buyer.carrying = Boolean(buyer.item);
       }
     }
   }
@@ -242,8 +246,6 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
     burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, '#2fbf5a', loaded > 1 ? 10 : 6, 'coin');
     state.floaters.push({ x: buyer.x, y: buyer.y - 30, text: `+${payout} €`, life: 1, color: '#9dffb0' });
     state.audio.stack('cash');
-  } else if (loaded === 0) {
-    spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, 0.28, 16);
   }
 }
 

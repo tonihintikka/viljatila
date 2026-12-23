@@ -70,6 +70,7 @@ export interface RenderState {
   nextPad: UnlockPad | null;
   nextGoal: NextGoal | null;
   cashPile: number;
+  cashCap: number;
   coins: number;
   carriedCash: number;
   harvestLevel: number;

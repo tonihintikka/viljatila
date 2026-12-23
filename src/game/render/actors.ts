@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { CASH_PAD, CASH_PILE_CAP, ITEMS, wx, wz } from '../config';
+import { CASH_PAD, ITEMS, MACHINE_LOAD, wx, wz } from '../config';
 import {
   MAT,
   bundleGeometry,
@@ -15,7 +15,7 @@ import {
   makeTractor,
   updateLabelSprite,
 } from '../models';
-import type { Actor } from '../types';
+import type { Actor, Machine } from '../types';
 import { disposeRig, dummy, tint } from './gfx';
 import { damp, glide, growIn, rollWheels, walk } from './motion';
 import type { RenderState } from './types';
@@ -92,14 +92,14 @@ export class ActorView {
   updateCash(state: RenderState, world: WorldView): void {
     const label = world.cashPadRig.getObjectByName('label') as THREE.Sprite | undefined;
     if (label) {
-      const full = state.cashPile >= CASH_PILE_CAP * 0.82;
+      const full = state.cashPile >= state.cashCap;
       updateLabelSprite(
         label,
         full ? 'Kassa täynnä!' : 'Raha-alue',
-        state.cashPile > 0 ? `${Math.floor(state.cashPile)} €` : 'Kassa',
+        `${Math.floor(state.cashPile)} / ${state.cashCap} €`,
       );
     }
-    const fill = Math.min(1.35, state.cashPile / Math.max(1, CASH_PILE_CAP));
+    const fill = Math.min(1.35, state.cashPile / Math.max(1, state.cashCap));
     const bundles = Math.min(64, Math.max(state.cashPile > 0 ? 4 : 0, Math.ceil(Math.min(1, fill) * 64)));
     this.cashShown = damp(this.cashShown, bundles, 9, state.dt);
     const cols = 4;
@@ -174,9 +174,23 @@ export class ActorView {
       rig.scale.setScalar(pop);
       const motion = glide(rig, machine.x, machine.y, Math.PI / 2 - machine.angle, state.dt);
       rollWheels(rig, motion, state.dt);
+      this.placeLoad(rig, machine, state.dt);
       const reel = rig.getObjectByName('reel');
       if (reel) reel.rotation.x += state.dt * 8 * Math.min(1, motion.speed / 3);
     }
+  }
+
+  private placeLoad(rig: THREE.Group, machine: Machine, dt: number): void {
+    let load = rig.getObjectByName('load') as THREE.Group | undefined;
+    if (!load) {
+      load = new THREE.Group();
+      load.name = 'load';
+      load.position.set(0, machine.kind === 'puimuri' ? 1.6 : 1.05, -1.15);
+      load.scale.setScalar(2.1);
+      rig.add(load);
+    }
+    const fill = machine.carry.length / Math.max(1, MACHINE_LOAD[machine.kind]);
+    this.rebuildCarry(load, machine.carry.slice(0, Math.ceil(fill * 8)), 8, dt);
   }
 
   private syncPlayerTool(level: number): void {

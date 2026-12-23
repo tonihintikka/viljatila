@@ -89,7 +89,7 @@ export function updateHarvest(
     actor.carry.push(hit.field.crop);
     burst(state, hit.stalk.x, hit.stalk.y, CROPS[hit.field.crop].head, cuts > 2 ? 4 : 6);
     if (cuts >= 8) burst(state, hit.stalk.x, hit.stalk.y, '#f0c43a', 3);
-    harvestGoldenIfNeeded(state, hit.field, hit.stalk, actor);
+    harvestGoldenIfNeeded(state, hit.field.crop, hit.stalk, actor.carry, actor === state.player);
     noteCropHarvest(state, hit.field.crop);
     if (actor === state.player) {
       notePlayerHarvest(state, hit.field.crop, hit.stalk.x, hit.stalk.y, golden);

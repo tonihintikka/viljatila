@@ -7,13 +7,15 @@ import {
   OFFICE_DROP,
   RUSH_ORDER_AMOUNT,
   RUSH_ORDER_SECONDS,
+  WORKER_SHIFT_SECONDS,
   WORKER_TIRED_CYCLES,
 } from '../config';
 import { exportLabel } from './exporting';
+import { foremanOnBreak } from './foreman';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { DutyMarker, ItemId, Worker } from '../types';
-import { addCashToPile, cashPileNearlyFull } from './treasury';
+import { addCashToPile, cashPileFull, cashPileNearlyFull, cashPileRatio } from './treasury';
 import { burst, spawnFly } from './fx';
 import { spawnBuyer } from './market';
 import { farmLevel } from './progression';
@@ -40,10 +42,19 @@ export function emptyRush(): GameState['rush'] {
 export function noteWorkerCycle(worker: Worker): void {
   if (worker.tired) return;
   worker.workCycles += 1;
-  if (worker.workCycles >= WORKER_TIRED_CYCLES) {
-    worker.tired = true;
-    worker.workCycles = 0;
-  }
+  if (worker.workCycles >= WORKER_TIRED_CYCLES) tire(worker);
+}
+
+export function tickShift(worker: Worker, dt: number): void {
+  if (worker.tired) return;
+  worker.shift += dt;
+  if (worker.shift >= WORKER_SHIFT_SECONDS) tire(worker);
+}
+
+function tire(worker: Worker): void {
+  worker.tired = true;
+  worker.workCycles = 0;
+  worker.shift = 0;
 }
 
 export function noteSale(state: GameState, item: ItemId): void {
@@ -54,6 +65,7 @@ export function noteSale(state: GameState, item: ItemId): void {
 
 export function updateDuties(state: GameState, dt: number): void {
   updateTiredWorkers(state);
+  updateForemanBreak(state);
   updateMachineService(state, dt);
   updateRushOrder(state, dt);
   refreshDutyMarkers(state);
@@ -70,6 +82,16 @@ function updateTiredWorkers(state: GameState): void {
     state.floaters.push({ x: worker.x, y: worker.y - 34, text: '☕ Jaksaa taas!', life: 1.1, color: '#fff6dc' });
     state.audio.coin();
   }
+}
+
+function updateForemanBreak(state: GameState): void {
+  const foreman = state.foreman;
+  if (!foreman.hired || !foremanOnBreak(foreman)) return;
+  if (dist(state.player.x, state.player.y, foreman.x, foreman.y) > WAKE_RADIUS) return;
+  foreman.shift = 0;
+  burst(state, foreman.x, foreman.y - 10, '#ffe08a', 12);
+  state.floaters.push({ x: foreman.x, y: foreman.y - 34, text: '☕ Takaisin töihin!', life: 1.2, color: '#fff6dc' });
+  state.audio.coin();
 }
 
 function updateMachineService(state: GameState, dt: number): void {
@@ -189,14 +211,14 @@ function failRush(state: GameState): void {
 
 function refreshDutyMarkers(state: GameState): void {
   const markers: DutyMarker[] = [];
-  if (cashPileNearlyFull(state) || state.cashPile >= 24) {
+  if (cashPileRatio(state) >= 0.15) {
     markers.push({
       id: 'kassa',
       kind: 'cash',
       x: CASH_PAD.x + CASH_PAD.w / 2,
       y: CASH_PAD.y + CASH_PAD.h / 2,
       icon: cashPileNearlyFull(state) ? '!' : '€',
-      label: cashPileNearlyFull(state) ? 'Kassa täynnä!' : 'Hae kassa',
+      label: cashPileFull(state) ? 'Kassa täynnä!' : 'Hae kassa',
     });
   }
   if (state.carriedCash > 0) {
@@ -218,6 +240,16 @@ function refreshDutyMarkers(state: GameState): void {
       y: worker.y,
       icon: worker.tired ? '💤' : '☕',
       label: 'Väsynyt työntekijä',
+    });
+  }
+  if (state.foreman.hired && foremanOnBreak(state.foreman)) {
+    markers.push({
+      id: 'foreman-break',
+      kind: 'tired',
+      x: state.foreman.x,
+      y: state.foreman.y,
+      icon: '☕',
+      label: 'Työnjohtaja tauolla',
     });
   }
   for (const machine of state.machines) {

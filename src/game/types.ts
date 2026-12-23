@@ -128,6 +128,7 @@ export interface Worker extends Actor {
   wait: number;
   tired: boolean;
   workCycles: number;
+  shift: number;
   boost: number;
   cashCarry: number;
   dropAt?: string;
@@ -146,6 +147,9 @@ export interface Machine {
   serviceProgress: number;
   workTime: number;
   level: number;
+  carry: ItemId[];
+  dropAt?: string;
+  route?: { x: number; y: number }[];
   fieldId?: string;
   reverse?: boolean;
   transit?: boolean;

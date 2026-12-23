@@ -84,7 +84,7 @@ import {
   syncUnlockSpawns,
   updatePads,
 } from './systems/progression';
-import { spendableCash, updateCashPickup, updateOfficeDeposit } from './systems/treasury';
+import { cashPileCap, spendableCash, updateCashPickup, updateOfficeDeposit } from './systems/treasury';
 import { updateMachines, updateWorkers } from './systems/workers';
 import type { BuyerKind, SaveData } from './types';
 import { GameUI } from './ui';
@@ -105,6 +105,7 @@ export class Game {
     this.ui = new GameUI();
     this.input = new InputController(canvas, document.getElementById('joystick')!);
     const save = loadSave();
+    const session = save.session;
     const audio = new GameAudio();
     audio.setMuted(save.muted);
     this.state = {
@@ -185,7 +186,7 @@ export class Game {
     buildFields(this.state);
     createWorldPads(this.state);
     applyPadSave(this.state);
-    restoreSession(this.state);
+    restoreSession(this.state, session);
     seedSessionContracts(this.state);
     scanPrestigeStars(this.state);
     catchUpAchievements(this.state);
@@ -538,6 +539,7 @@ export class Game {
       nextPad: nextPad(state),
       nextGoal: nextGoal(state),
       cashPile: state.cashPile,
+      cashCap: cashPileCap(state),
       coins: state.coins,
       carriedCash: state.carriedCash,
       harvestLevel: state.save.upgrades.harvest,
@@ -568,6 +570,7 @@ export class Game {
       snapshot: () => ({
         coins: state.coins,
         cashPile: state.cashPile,
+        cashCap: cashPileCap(state),
         carriedCash: state.carriedCash,
         carry: state.player.carry.length,
         items: [...state.player.carry],
@@ -607,7 +610,7 @@ export class Game {
           capacity: w.capacity,
         })),
         cashCouriers: cashCourierLevel(state),
-        machines: state.machines.map((m) => ({ kind: m.kind, needService: m.needService, x: m.x, y: m.y })),
+        machines: state.machines.map((m) => ({ kind: m.kind, needService: m.needService, x: m.x, y: m.y, carry: m.carry.length, dropAt: m.dropAt })),
         rush: { ...state.rush },
         duties: state.duties.map((d) => ({ id: d.id, kind: d.kind, label: d.label })),
         marketStock: state.marketStock.length,

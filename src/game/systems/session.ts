@@ -1,6 +1,7 @@
-import { ITEMS } from '../config';
+import { ITEMS, MACHINE_LOAD } from '../config';
 import type { GameState } from '../state';
 import type { ItemId } from '../types';
+import { GOLDEN_YIELD } from './goldenCrops';
 import { applyCrateCapacity } from './weatherAndCrates';
 
 const COOLDOWNS = ['customerCd', 'vanCd', 'truckCd', 'shopCd', 'rushCd'] as const;
@@ -23,15 +24,17 @@ export function serializeSession(state: GameState): unknown {
   };
 }
 
-export function restoreSession(state: GameState): void {
-  const saved = asRow(state.save.session);
+export function restoreSession(state: GameState, session: unknown): void {
+  const saved = asRow(session);
   if (!saved) return;
   restoreWorkers(state, saved.workers);
   for (const row of asRows(saved.machines)) {
     const machine = state.machines.find((m) => m.kind === row.kind);
-    if (machine) merge(machine, row, ['x', 'y', 'angle', 't', 'needService', 'workTime']);
+    if (!machine) continue;
+    merge(machine, row, ['x', 'y', 'angle', 't', 'needService', 'workTime']);
+    if (Array.isArray(row.carry)) machine.carry = row.carry.filter(isItem).slice(0, MACHINE_LOAD[machine.kind] + GOLDEN_YIELD);
   }
-  merge(state.foreman, saved.foreman, ['x', 'y', 'facing', 'patrol', 'cooldown', 'wakes', 'services']);
+  merge(state.foreman, saved.foreman, ['x', 'y', 'facing', 'patrol', 'cooldown', 'shift', 'wakes', 'services']);
   if (isItem(asRow(saved.rush)?.item)) {
     merge(state.rush, saved.rush, ['active', 'item', 'needed', 'delivered', 'remaining', 'duration', 'bonus']);
   }
@@ -59,8 +62,8 @@ function restoreWorkers(state: GameState, value: unknown): void {
     const index = waiting.findIndex((w) => w.kind === row.kind);
     if (index < 0) continue;
     const [worker] = waiting.splice(index, 1);
-    merge(worker, row, ['x', 'y', 'facing', 'tx', 'ty', 'tired', 'workCycles', 'boost', 'cashCarry']);
-    if (Array.isArray(row.carry)) worker.carry = row.carry.filter(isItem).slice(0, worker.capacity);
+    merge(worker, row, ['x', 'y', 'facing', 'tx', 'ty', 'tired', 'workCycles', 'shift', 'boost', 'cashCarry']);
+    if (Array.isArray(row.carry)) worker.carry = row.carry.filter(isItem).slice(0, worker.capacity + GOLDEN_YIELD);
     if (typeof row.dropAt === 'string') worker.dropAt = row.dropAt;
   }
 }

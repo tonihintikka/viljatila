@@ -8,6 +8,7 @@ import type {
   Licenses,
   UnlockPad,
   UpgradeId,
+  MachineKind,
 } from './types';
 
 export const SAVE_KEY = 'viljatila-save-v1';
@@ -18,11 +19,16 @@ export const WORLD_SCALE = 0.058;
 
 export const PLAYER_RADIUS = 16;
 
-export const CASH_PILE_CAP = 80;
+export const CASH_CAP_BASE = 120;
+export const CASH_CAP_PER_LEVEL = 30;
+export const COURIER_LOAD_SHARE = 0.3;
+export const FOREMAN_SHIFT_SECONDS = [100, 130, 160];
+export const MACHINE_LOAD: Record<MachineKind, number> = { traktori: 16, puimuri: 26, kuljetusauto: 32, kylvokone: 0 };
 export const CASH_NEAR_FULL = 0.82;
 export const STAFF_TOOL_LEVEL = 2;
 export const MACHINE_SERVICE_SECONDS = 0.8;
 export const WORKER_TIRED_CYCLES = 8;
+export const WORKER_SHIFT_SECONDS = 150;
 export const RUSH_ORDER_AMOUNT = 12;
 export const RUSH_ORDER_SECONDS = 40;
 export const MARKET_STACK_CAP = 48;
@@ -451,7 +457,7 @@ export function createPads(): UnlockPad[] {
       id: 'unlock-traktori',
       kind: 'traktori',
       label: 'Traktori',
-      detail: 'Partioi peltoja',
+      detail: 'Korjaa ja ajaa sadon perille',
       x: 1630,
       y: 700,
       cost: 340,
@@ -513,7 +519,7 @@ export function createPads(): UnlockPad[] {
       id: 'unlock-puimuri',
       kind: 'puimuri',
       label: 'Puimuri',
-      detail: 'Leveä korjuu',
+      detail: 'Leveä korjuu, iso säiliö',
       x: 1500,
       y: 820,
       cost: 680,

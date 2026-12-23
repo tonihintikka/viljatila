@@ -1,6 +1,7 @@
 import {
   CASH_COURIER_BASE_COST,
   CASH_COURIER_MAX,
+  COURIER_LOAD_SHARE,
   LICENSE_INFO,
   LICENSE_ORDER,
   STAFF_TOOL_LEVEL,
@@ -19,7 +20,7 @@ import { noteMachine } from './achievements';
 import { syncForemanFromPads } from './foreman';
 import { burst, spawnFly } from './fx';
 import { scanPrestigeStars } from './prestige';
-import { spendCash, spendableCash } from './treasury';
+import { cashPileCap, spendCash, spendableCash } from './treasury';
 import { applyCrateCapacity } from './weatherAndCrates';
 import { spawnMachine, spawnWorker } from './workers';
 
@@ -242,7 +243,7 @@ export function cashCourierCost(level: number): number {
 }
 
 export function cashCourierCapacity(state: GameState): number {
-  return 16 + state.save.upgrades.workerSpeed * 2 + Math.max(0, cashCourierLevel(state) - 1) * 4;
+  return Math.round(cashPileCap(state) * COURIER_LOAD_SHARE * (1 + state.save.upgrades.workerSpeed * 0.1));
 }
 
 export function cashCourierSpeed(state: GameState): number {
