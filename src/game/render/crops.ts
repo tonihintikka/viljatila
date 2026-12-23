@@ -7,13 +7,19 @@ import type { WorldView } from './world';
 
 const NEAR_FIELD = 15;
 const FAR_FIELD_TURNS = 5;
+const STUBBLE_UNTIL = 0.3;
+const EARS_FROM = 0.8;
+const FALL_SECONDS = 0.45;
+const fallAxis = new THREE.Vector3();
+const topple = new THREE.Quaternion();
 const WHITE = new THREE.Color(1, 1, 1);
-const UNRIPE = new THREE.Color(0.8, 0.95, 0.62);
+const UNRIPE = new THREE.Color(0.5, 0.86, 0.42);
 const GOLDEN = new THREE.Color(1.9, 1.45, 0.5);
 
 export class CropView {
   private particleMesh: THREE.InstancedMesh;
   private turn = 0;
+  private marks = new Map<string, { growth: Float32Array; cutAt: Float32Array }>();
 
   constructor(scene: THREE.Scene) {
     this.particleMesh = new THREE.InstancedMesh(
@@ -51,6 +57,12 @@ export class CropView {
       let ripeCount = 0;
       let growingCount = 0;
       let stubbleCount = 0;
+      const tallness = field.crop === 'vehna' || field.crop === 'ohra' ? 0.86 : 1.1;
+      let marks = this.marks.get(field.id);
+      if (!marks || marks.growth.length !== field.stalks.length) {
+        marks = { growth: new Float32Array(field.stalks.length), cutAt: new Float32Array(field.stalks.length).fill(-10) };
+        this.marks.set(field.id, marks);
+      }
       const spread = cropStride > 1 ? 1.3 : 1;
       const limit = mesh.instanceMatrix.count;
       const count = Math.min(field.stalks.length, limit * cropStride);
@@ -61,14 +73,28 @@ export class CropView {
         const vary = 0.92 + ((i * 37) % 17) * 0.01;
         dummy.position.set(wx(stalk.x), 0.05, wz(stalk.y));
         dummy.rotation.set(0, field.crop === 'auringonkukka' ? ((i % 5) - 2) * 0.12 : (i * 7) % 4 * (Math.PI / 2) + (i % 3) * 0.1, 0);
-        if (stalk.growth <= 0.04) {
+        if (stalk.growth < 0.5 && marks.growth[i] >= 1) marks.cutAt[i] = state.time;
+        marks.growth[i] = stalk.growth;
+        const fall = (state.time - marks.cutAt[i]) / FALL_SECONDS;
+        if (fall >= 0 && fall < 1 && ripeCount < limit) {
+          const away = Math.atan2(dummy.position.x - wind.walker.value.x, dummy.position.z - wind.walker.value.y);
+          fallAxis.set(Math.cos(away), 0, -Math.sin(away));
+          topple.setFromAxisAngle(fallAxis, fall * fall * 1.45);
+          dummy.quaternion.premultiply(topple);
+          dummy.scale.setScalar(pop * tallness * (1 - fall * fall * 0.6));
+          dummy.updateMatrix();
+          mesh.setMatrixAt(ripeCount, dummy.matrix);
+          mesh.setColorAt(ripeCount++, WHITE);
+          dummy.rotation.set(0, i, 0);
+        }
+        if (stalk.growth <= STUBBLE_UNTIL) {
           dummy.scale.setScalar(pop);
           dummy.updateMatrix();
           stubble.setMatrixAt(stubbleCount, dummy.matrix);
           stubble.setColorAt(stubbleCount++, WHITE);
-        } else if (stalk.growth < 0.72) {
+        } else if (stalk.growth < EARS_FROM) {
           const wide = (0.8 + g * 0.25) * pop * spread;
-          dummy.scale.set(wide, (0.35 + g * 0.95) * low * vary * pop, wide);
+          dummy.scale.set(wide, (0.12 + g * 0.8) * low * vary * pop, wide);
           dummy.updateMatrix();
           growing.setMatrixAt(growingCount, dummy.matrix);
           growing.setColorAt(growingCount++, WHITE);
@@ -76,7 +102,7 @@ export class CropView {
           const ripe = stalk.growth >= 1;
           const golden = Boolean(stalk.golden && ripe);
           const wide = pop * spread * (golden ? 1.1 : 1);
-          const tall = ripe ? 1.16 : 0.9 + (stalk.growth - 0.72) * 0.7;
+          const tall = tallness * (ripe ? 1 : 0.62 + (stalk.growth - EARS_FROM) * 0.8);
           dummy.scale.set(wide, tall * low * vary * pop * (golden ? 1.16 : 1), wide);
           dummy.updateMatrix();
           mesh.setMatrixAt(ripeCount, dummy.matrix);

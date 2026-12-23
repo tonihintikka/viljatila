@@ -49,7 +49,7 @@ export function plantMaterial(sway: number): THREE.MeshLambertMaterial {
         float gust = sin(uTime * 1.7 + root.x * 0.35 + root.y * 0.22) * 0.7 + sin(uTime * 3.9 + root.x * 1.3 - root.y * 0.9) * 0.3;
         vec2 away = root - uWalker;
         float gap = length(away);
-        vec2 lean = vec2(gust, gust * 0.45) * ${sway.toFixed(3)} + away / max(gap, 0.2) * smoothstep(1.35, 0.25, gap) * 0.42;
+        vec2 lean = vec2(gust, gust * 0.45) * ${sway.toFixed(3)} + away / max(gap, 0.2) * smoothstep(1.4, 0.3, gap) * 0.8;
         vec3 push = vec3(lean.x, -dot(lean, lean) * 0.5, lean.y) * min(bend, 1.6);
         transformed += (transpose(basis) * push) / max(vec3(dot(basis[0], basis[0]), dot(basis[1], basis[1]), dot(basis[2], basis[2])), 1e-4);
         #endif`,

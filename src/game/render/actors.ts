@@ -259,9 +259,11 @@ export class ActorView {
       orbit.visible = spinning;
       if (spinning) {
         const speed = harvestLevel >= 5 ? 12 : harvestLevel >= 3 ? 10 : 6.5;
-        orbit.rotation.y = time * speed;
+        const full = actor.carry.length >= actor.capacity;
+        orbit.rotation.y = (orbit.rotation.y + dt * (full ? 1.2 : speed)) % (Math.PI * 2);
+        orbit.position.y = damp(orbit.position.y, full ? 0.8 : -0.12, 10, dt);
         const trail = orbit.getObjectByName('slashTrail');
-        if (trail) trail.visible = actor.swing > 0 || actor.harvestCd > 0;
+        if (trail) trail.visible = !full && (actor.swing > 0 || actor.harvestCd > 0);
       }
     }
 
