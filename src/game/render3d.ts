@@ -94,7 +94,7 @@ export class GameRenderer {
     this.weatherFx.update(state, this.sceneRig, this.sceneRig.scene);
     this.vipTruck.sync(state, this.sceneRig.scene);
     this.foreman.sync(state, this.sceneRig.scene);
-    this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
-    this.sceneRig.trackQuality(performance.now() - t0, state.time);
+    this.sceneRig.renderFrame();
+    this.sceneRig.trackQuality(t0, performance.now() - t0);
   }
 }

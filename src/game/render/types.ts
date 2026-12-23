@@ -97,6 +97,7 @@ export interface RenderState {
 export interface Quality {
   dpr: number;
   shadows: boolean;
+  lazyShadows: boolean;
   cropStride: number;
   decor: boolean;
 }

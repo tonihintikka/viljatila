@@ -1,11 +1,19 @@
 import * as THREE from 'three';
-import { CROPS, wx, wz } from '../config';
+import { wx, wz } from '../config';
 import { dummy, tint } from './gfx';
+import { wind } from './shading';
 import type { RenderState } from './types';
 import type { WorldView } from './world';
 
+const NEAR_FIELD = 15;
+const FAR_FIELD_TURNS = 5;
+const WHITE = new THREE.Color(1, 1, 1);
+const UNRIPE = new THREE.Color(0.8, 0.95, 0.62);
+const GOLDEN = new THREE.Color(1.9, 1.45, 0.5);
+
 export class CropView {
   private particleMesh: THREE.InstancedMesh;
+  private turn = 0;
 
   constructor(scene: THREE.Scene) {
     this.particleMesh = new THREE.InstancedMesh(
@@ -19,12 +27,18 @@ export class CropView {
   }
 
   updateCrops(state: RenderState, world: WorldView, cropStride: number): void {
+    wind.time.value = state.time;
+    wind.walker.value.set(wx(state.player.x), wz(state.player.y));
     for (const field of state.fields) {
       const mesh = world.cropMeshes.get(field.id);
       const growing = world.growingMeshes.get(field.id);
       const stubble = world.stubbleMeshes.get(field.id);
       if (!mesh || !growing || !stubble) continue;
       const pop = world.advancePop(field.id, state.dt);
+      const middle = mesh.boundingSphere!.center;
+      const near = Math.hypot(wind.walker.value.x - middle.x, wind.walker.value.y - middle.z) < NEAR_FIELD;
+      this.turn += 1;
+      if (field.unlocked && !near && pop === 1 && this.turn % FAR_FIELD_TURNS) continue;
       mesh.visible = field.unlocked;
       growing.visible = field.unlocked;
       stubble.visible = field.unlocked;
@@ -37,50 +51,36 @@ export class CropView {
       let ripeCount = 0;
       let growingCount = 0;
       let stubbleCount = 0;
-      for (let i = 0; i < field.stalks.length; i += cropStride) {
+      const spread = cropStride > 1 ? 1.3 : 1;
+      const limit = mesh.instanceMatrix.count;
+      const count = Math.min(field.stalks.length, limit * cropStride);
+      for (let i = 0; i < count; i += cropStride) {
         const stalk = field.stalks[i];
         const g = Math.max(0.08, stalk.growth);
-        const swayAmt = field.crop === 'mansikka' ? 0.04 : field.crop === 'auringonkukka' ? 0.08 : 0.13;
-        const sway = Math.sin(state.time * 2.1 + stalk.x * 0.07 + stalk.y * 0.03) * swayAmt * g;
-        dummy.position.set(wx(stalk.x), 0.04, wz(stalk.y));
-        dummy.rotation.set(sway * 0.4, field.crop === 'auringonkukka' ? 0.2 : 0, sway);
-        dummy.updateMatrix();
+        const low = field.crop === 'mansikka' ? 0.92 : 1;
+        const vary = 0.92 + ((i * 37) % 17) * 0.01;
+        dummy.position.set(wx(stalk.x), 0.05, wz(stalk.y));
+        dummy.rotation.set(0, field.crop === 'auringonkukka' ? ((i % 5) - 2) * 0.12 : (i * 7) % 4 * (Math.PI / 2) + (i % 3) * 0.1, 0);
         if (stalk.growth <= 0.04) {
-          dummy.scale.set(pop, pop, pop);
+          dummy.scale.setScalar(pop);
           dummy.updateMatrix();
           stubble.setMatrixAt(stubbleCount, dummy.matrix);
-          tint.set('#c4a05a');
-          stubble.setColorAt(stubbleCount, tint);
-          stubbleCount++;
+          stubble.setColorAt(stubbleCount++, WHITE);
         } else if (stalk.growth < 0.72) {
-          const tall = field.crop === 'mansikka' ? 0.9 : 1;
-          dummy.scale.set((0.78 + g * 0.22) * pop, (0.42 + g * 0.5) * tall * pop, (0.78 + g * 0.22) * pop);
+          const wide = (0.8 + g * 0.25) * pop * spread;
+          dummy.scale.set(wide, (0.35 + g * 0.95) * low * vary * pop, wide);
           dummy.updateMatrix();
           growing.setMatrixAt(growingCount, dummy.matrix);
-          tint.set(stalk.growth > 0.5 ? CROPS[field.crop].stem : '#6aa33a');
-          growing.setColorAt(growingCount, tint);
-          growingCount++;
+          growing.setColorAt(growingCount++, WHITE);
         } else {
           const ripe = stalk.growth >= 1;
-          const tall = field.crop === 'mansikka' ? 0.92 : 1;
           const golden = Boolean(stalk.golden && ripe);
-          const goldScale = golden ? 1.18 + Math.sin(state.time * 6 + stalk.x * 0.1) * 0.04 : 1;
-          const h = ripe ? 1.22 : 0.92 + (stalk.growth - 0.72) * 0.7;
-          dummy.scale.set((ripe ? 1.08 : 0.96) * pop * goldScale, h * tall * pop * goldScale, (ripe ? 1.08 : 0.96) * pop * goldScale);
+          const wide = pop * spread * (golden ? 1.1 : 1);
+          const tall = ripe ? 1.16 : 0.9 + (stalk.growth - 0.72) * 0.7;
+          dummy.scale.set(wide, tall * low * vary * pop * (golden ? 1.16 : 1), wide);
           dummy.updateMatrix();
           mesh.setMatrixAt(ripeCount, dummy.matrix);
-          if (golden) tint.set('#ffd24a');
-          else if (ripe) tint.set('#ffffff');
-          else tint.set('#f0e2a0');
-          mesh.setColorAt(ripeCount, tint);
-          ripeCount++;
-        }
-        if (
-          ripeCount >= mesh.instanceMatrix.count ||
-          growingCount >= growing.instanceMatrix.count ||
-          stubbleCount >= stubble.instanceMatrix.count
-        ) {
-          break;
+          mesh.setColorAt(ripeCount++, golden ? GOLDEN : ripe ? WHITE : UNRIPE);
         }
       }
       mesh.count = ripeCount;

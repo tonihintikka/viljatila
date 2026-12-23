@@ -47,7 +47,7 @@ export class BuyerView {
       const rig = this.buyerRigs.get(buyer.id);
       if (!rig) continue;
       const motion = glide(rig, buyer.x, buyer.y, Math.PI / 2 - buyer.facing, state.dt);
-      const size = buyer.kind === 'vientirekka' ? 1.18 : 1;
+      const size = buyer.kind === 'vientirekka' ? 1.18 : buyer.kind === 'asiakas' ? 1.1 : 1;
       rig.scale.setScalar(size * growIn(rig, state.dt));
       if (buyer.kind === 'asiakas') {
         walk(rig, motion, state.dt, buyer.item ? 0.2 : 0.7);
@@ -57,7 +57,7 @@ export class BuyerView {
           const goods = makeCarryItem(buyer.item);
           goods.name = 'purchase';
           goods.scale.multiplyScalar(1.5);
-          goods.position.set(0, 0.82, 0.38);
+          goods.position.set(0, 0.78, 0.44);
           rig.add(goods);
         }
       } else {

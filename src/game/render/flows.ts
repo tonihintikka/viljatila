@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { ITEMS, wx, wz } from '../config';
 import type { ProductFlow } from '../systems/chains';
 import { dummy, tint } from './gfx';
@@ -8,14 +9,22 @@ const DOT_POOL = 420;
 const DOT_GAP = 34;
 const DOT_SPEED = 42;
 
+function arrow(size: number, lift: number, light: number): THREE.BufferGeometry {
+  const cone = new THREE.ConeGeometry(0.2 * size, 0.46 * size, 3);
+  cone.rotateX(Math.PI / 2);
+  cone.scale(1, 0.25, 1);
+  cone.translate(0, lift, 0);
+  const colors = new Float32Array(cone.getAttribute('position').count * 3).fill(light);
+  cone.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return cone;
+}
+
 export class FlowView {
   private dots: THREE.InstancedMesh;
 
   constructor(scene: THREE.Scene) {
-    const arrow = new THREE.ConeGeometry(0.2, 0.46, 3);
-    arrow.rotateX(Math.PI / 2);
-    arrow.scale(1, 0.25, 1);
-    this.dots = new THREE.InstancedMesh(arrow, new THREE.MeshBasicMaterial(), DOT_POOL);
+    const material = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    this.dots = new THREE.InstancedMesh(mergeGeometries([arrow(1.5, -0.05, 0.3), arrow(1, 0.02, 1)]), material, DOT_POOL);
     this.dots.frustumCulled = false;
     this.dots.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     scene.add(this.dots);

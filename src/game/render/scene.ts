@@ -3,19 +3,48 @@ import { wx, wz } from '../config';
 import { setLabelZoom } from '../models';
 import type { Quality, RenderState } from './types';
 
+const SAMPLE_FRAMES = 60;
+const SLOW_FRAME_MS = 37;
+const SLOW_WORK_MS = 22;
+const LONG_GAP_MS = 250;
+
+const average = (values: number[]): number => values.reduce((a, b) => a + b, 0) / values.length;
+
+export interface Look {
+  sky: number;
+  hemiSky: number;
+  hemiGround: number;
+  hemi: number;
+  sun: number;
+  sunIntensity: number;
+}
+
+const DEFAULT_LOOK: Look = { sky: 0xbfe3ee, hemiSky: 0xe6f1ff, hemiGround: 0xa8b880, hemi: 1.9, sun: 0xffe8c4, sunIntensity: 2.5 };
+
+const LOOKS: Record<string, Look> = {
+  aurinkorinne: { sky: 0xffe0a6, hemiSky: 0xfff0cf, hemiGround: 0xb0b070, hemi: 1.9, sun: 0xffe0a0, sunIntensity: 2.7 },
+  vientisatama: { sky: 0xb4dcf2, hemiSky: 0xe2f2ff, hemiGround: 0x9cb898, hemi: 2, sun: 0xfff0d8, sunIntensity: 2.3 },
+  mestaritila: { sky: 0xffcf9a, hemiSky: 0xffe6cc, hemiGround: 0xb09a70, hemi: 1.8, sun: 0xffcf94, sunIntensity: 2.6 },
+  tilaketju: { sky: 0xe6e4c0, hemiSky: 0xfff4dc, hemiGround: 0xa8b880, hemi: 1.9, sun: 0xffe4b0, sunIntensity: 2.5 },
+};
+
 export class SceneRig {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
   readonly camera: THREE.PerspectiveCamera;
   readonly sun: THREE.DirectionalLight;
   readonly hemi: THREE.HemisphereLight;
-  readonly quality: Quality = { dpr: 2, shadows: true, cropStride: 1, decor: true };
+  readonly quality: Quality = { dpr: 2, shadows: true, lazyShadows: false, cropStride: 1, decor: true };
   private follow = new THREE.Vector3();
   private look = new THREE.Vector3();
   private cameraReady = false;
   private frameMs: number[] = [];
-  private lastQualityCheck = 0;
+  private workMs: number[] = [];
+  private lastFrameAt = 0;
+  private slowSpells = 0;
+  private frame = 0;
   private canvas: HTMLCanvasElement;
+  private currentLook: Look | null = null;
   zoom = 1;
   private zoomNow = 0;
   cameraPreset: 'follow' | 'field' | 'stall' = 'follow';
@@ -30,25 +59,30 @@ export class SceneRig {
     });
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.setClearColor(0xf0c98a, 1);
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.toneMapping = THREE.NeutralToneMapping;
+    this.renderer.setClearColor(DEFAULT_LOOK.sky, 1);
 
-    this.camera = new THREE.PerspectiveCamera(48, 1, 0.1, 360);
-    this.scene.fog = new THREE.Fog(0xf0c98a, 48, 168);
-    this.scene.background = new THREE.Color(0xf0c98a);
+    this.camera = new THREE.PerspectiveCamera(48, 1, 1, 360);
+    this.scene.fog = new THREE.Fog(DEFAULT_LOOK.sky, 48, 168);
+    this.scene.background = new THREE.Color(DEFAULT_LOOK.sky);
 
-    this.hemi = new THREE.HemisphereLight(0xffe2b0, 0x3f6a30, 0.82);
-    this.sun = new THREE.DirectionalLight(0xffc27a, 1.48);
-    this.sun.position.set(26, 16, 8);
+    this.hemi = new THREE.HemisphereLight(DEFAULT_LOOK.hemiSky, DEFAULT_LOOK.hemiGround, DEFAULT_LOOK.hemi);
+    this.sun = new THREE.DirectionalLight(DEFAULT_LOOK.sun, DEFAULT_LOOK.sunIntensity);
+    this.sun.position.set(24, 22, 10);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(1024, 1024);
+    this.sun.shadow.mapSize.set(2048, 2048);
     this.sun.shadow.camera.near = 2;
     this.sun.shadow.camera.far = 80;
     this.sun.shadow.camera.left = -28;
     this.sun.shadow.camera.right = 28;
     this.sun.shadow.camera.top = 28;
     this.sun.shadow.camera.bottom = -28;
-    this.sun.shadow.bias = -0.0008;
+    this.sun.shadow.bias = -0.0006;
+    this.sun.shadow.normalBias = 0.03;
+    this.sun.shadow.radius = 4;
+    this.sun.shadow.intensity = 0.66;
     this.scene.add(this.hemi, this.sun, this.sun.target);
   }
 
@@ -66,9 +100,14 @@ export class SceneRig {
   }
 
   applyEstateTheme(theme: string): void {
-    const look = estateLook(theme);
+    this.applyLook(LOOKS[theme] ?? DEFAULT_LOOK);
+  }
+
+  applyLook(look: Look): void {
+    if (look === this.currentLook) return;
+    this.currentLook = look;
     this.renderer.setClearColor(look.sky, 1);
-    this.scene.background = new THREE.Color(look.sky);
+    (this.scene.background as THREE.Color).setHex(look.sky);
     if (this.scene.fog instanceof THREE.Fog) this.scene.fog.color.setHex(look.sky);
     this.hemi.color.setHex(look.hemiSky);
     this.hemi.groundColor.setHex(look.hemiGround);
@@ -113,7 +152,7 @@ export class SceneRig {
     this.camera.position.copy(this.follow);
     this.camera.lookAt(this.look);
     const s = Math.max(1, z);
-    this.sun.position.set(px + 24 * s, 15 * s, pz + 7 * s);
+    this.sun.position.set(px + 24 * s, 22 * s, pz + 10 * s);
     this.sun.target.position.set(px, 0, pz);
     this.sun.target.updateMatrixWorld();
   }
@@ -129,29 +168,45 @@ export class SceneRig {
     cam.updateProjectionMatrix();
   }
 
-  trackQuality(ms: number, time: number): void {
-    this.frameMs.push(ms);
-    if (this.frameMs.length > 45) this.frameMs.shift();
-    if (time - this.lastQualityCheck < 1.6 || this.frameMs.length < 30) return;
-    this.lastQualityCheck = time;
-    const avg = this.frameMs.reduce((a, b) => a + b, 0) / this.frameMs.length;
-    if (avg < 22) return;
-    if (this.quality.dpr > 1.25) {
-      this.quality.dpr = 1.25;
-      this.resize();
-      return;
-    }
-    if (this.quality.shadows) {
-      this.quality.shadows = false;
-      this.renderer.shadowMap.enabled = false;
+  renderFrame(): void {
+    this.frame += 1;
+    this.renderer.shadowMap.needsUpdate = !this.quality.lazyShadows || this.frame % 2 === 0;
+    this.renderer.render(this.scene, this.camera);
+  }
+
+  // A 30 fps low-power cap keeps frames near 33 ms, and lowering quality would not make those faster.
+  trackQuality(now: number, workMs: number): void {
+    const interval = now - this.lastFrameAt;
+    this.lastFrameAt = now;
+    if (interval <= 0 || interval > LONG_GAP_MS) return;
+    this.frameMs.push(interval);
+    this.workMs.push(workMs);
+    if (this.frameMs.length < SAMPLE_FRAMES) return;
+    const slow = average(this.frameMs) > SLOW_FRAME_MS || average(this.workMs) > SLOW_WORK_MS;
+    this.frameMs = [];
+    this.workMs = [];
+    this.slowSpells = slow ? this.slowSpells + 1 : 0;
+    if (this.slowSpells < 2) return;
+    this.slowSpells = 0;
+    this.lowerQuality();
+  }
+
+  private lowerQuality(): void {
+    const q = this.quality;
+    if (q.dpr > 1.5) q.dpr = 1.5;
+    else if (!q.lazyShadows) {
+      q.lazyShadows = true;
+      this.sun.shadow.mapSize.set(1024, 1024);
+      this.sun.shadow.map?.dispose();
+      this.sun.shadow.map = null;
+    } else if (q.decor) q.decor = false;
+    else if (q.dpr > 1.15) q.dpr = 1.15;
+    else if (q.cropStride < 2) q.cropStride = 2;
+    else if (q.shadows) {
+      q.shadows = false;
       this.sun.castShadow = false;
-      return;
-    }
-    if (this.quality.cropStride < 2) {
-      this.quality.cropStride = 2;
-      return;
-    }
-    if (this.quality.decor) this.quality.decor = false;
+    } else return;
+    this.resize();
   }
 
   worldToScreen(x: number, y: number): { x: number; y: number } {
@@ -162,27 +217,4 @@ export class SceneRig {
       y: (-v.y * 0.5 + 0.5) * window.innerHeight,
     };
   }
-}
-
-function estateLook(theme: string): {
-  sky: number;
-  hemiSky: number;
-  hemiGround: number;
-  hemi: number;
-  sun: number;
-  sunIntensity: number;
-} {
-  if (theme === 'aurinkorinne') {
-    return { sky: 0xf2c070, hemiSky: 0xffd27a, hemiGround: 0x5a7a28, hemi: 1.02, sun: 0xffc56a, sunIntensity: 1.48 };
-  }
-  if (theme === 'vientisatama') {
-    return { sky: 0x9ec8e0, hemiSky: 0xd7ecf8, hemiGround: 0x3d6a48, hemi: 1.05, sun: 0xffe2a8, sunIntensity: 1.28 };
-  }
-  if (theme === 'mestaritila') {
-    return { sky: 0xe0a060, hemiSky: 0xffc888, hemiGround: 0x6a4a22, hemi: 0.98, sun: 0xffb060, sunIntensity: 1.4 };
-  }
-  if (theme === 'tilaketju') {
-    return { sky: 0xd8b878, hemiSky: 0xffe0a8, hemiGround: 0x3f6a30, hemi: 1.0, sun: 0xffd090, sunIntensity: 1.38 };
-  }
-  return { sky: 0xf0c98a, hemiSky: 0xffe2b0, hemiGround: 0x4d7a32, hemi: 0.95, sun: 0xffd19a, sunIntensity: 1.35 };
 }

@@ -5,6 +5,8 @@ export const dummy = new THREE.Object3D();
 export const tint = new THREE.Color();
 
 export function setGhost(root: THREE.Object3D, ghost: boolean): void {
+  if (root.userData.ghost === ghost) return;
+  root.userData.ghost = ghost;
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
     if (!o.userData.ghostReady) {
@@ -17,6 +19,7 @@ export function setGhost(root: THREE.Object3D, ghost: boolean): void {
       const lambert = mat as THREE.MeshLambertMaterial;
       lambert.transparent = ghost;
       lambert.opacity = ghost ? 0.42 : 1;
+      lambert.needsUpdate = true;
     }
   });
 }
@@ -24,10 +27,10 @@ export function setGhost(root: THREE.Object3D, ghost: boolean): void {
 export function disposeRig(root: THREE.Object3D): void {
   root.traverse((o) => {
     if (!(o instanceof THREE.Mesh)) return;
-    o.geometry.dispose();
+    if (!o.geometry.userData.shared) o.geometry.dispose();
     if (!o.userData.owned) return;
-    const mats = Array.isArray(o.material) ? o.material : [o.material];
-    for (const mat of mats) mat.dispose();
+    const mats: THREE.Material[] = Array.isArray(o.material) ? o.material : [o.material];
+    for (const mat of mats) if (!mat.userData.shared) mat.dispose();
   });
 }
 

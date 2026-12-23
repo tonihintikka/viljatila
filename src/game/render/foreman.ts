@@ -25,6 +25,6 @@ export class ForemanView {
     }
     const motion = glide(this.rig, state.foremanX, state.foremanY, Math.PI / 2 - state.foremanFacing, state.dt);
     walk(this.rig, motion, state.dt);
-    this.rig.scale.setScalar(growIn(this.rig, state.dt));
+    this.rig.scale.setScalar(1.16 * growIn(this.rig, state.dt));
   }
 }
