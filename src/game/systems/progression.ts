@@ -1,6 +1,7 @@
 import {
   CASH_COURIER_BASE_COST,
   CASH_COURIER_MAX,
+  COURIER_LOAD_SHARE,
   LICENSE_INFO,
   LICENSE_ORDER,
   STAFF_TOOL_LEVEL,
@@ -15,14 +16,15 @@ import {
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { BuildingId, LicenseId, UnlockPad, UpgradeId } from '../types';
-import { shouldShowReturnCard } from '../ui/returnCard';
 import { noteMachine } from './achievements';
 import { syncForemanFromPads } from './foreman';
 import { burst, spawnFly } from './fx';
 import { scanPrestigeStars } from './prestige';
-import { spendCash, spendableCash } from './treasury';
+import { cashPileCap, spendCash, spendableCash } from './treasury';
 import { applyCrateCapacity } from './weatherAndCrates';
 import { spawnMachine, spawnWorker } from './workers';
+
+const UNLOCK_CELEBRATION_SECONDS = 1.6;
 
 export function createWorldPads(state: GameState): void {
   state.pads = createPads();
@@ -176,10 +178,14 @@ function completePad(state: GameState, pad: UnlockPad): void {
   syncBuildings(state);
   syncUnlockSpawns(state);
   scanPrestigeStars(state);
-  state.audio.unlock();
   burst(state, pad.x, pad.y, '#fff6dc', 18);
+  burst(state, pad.x, pad.y, '#f0c43a', 18, 'coin');
   const done = pad.repeatable ? `${pad.label} ${pad.level}` : `${pad.label} avattu!`;
   state.floaters.push({ x: pad.x, y: pad.y - 40, text: done, life: 1.4, color: '#fff6dc' });
+  state.celebrate = UNLOCK_CELEBRATION_SECONDS;
+  state.audio.celebrate();
+  const upcoming = nextPad(state);
+  state.ui.showToast(`${done} ${pad.detail}.${upcoming ? ` Seuraavaksi: ${upcoming.label} ${Math.ceil(upcoming.remaining)} €` : ''}`);
   state.persist();
 }
 
@@ -237,7 +243,7 @@ export function cashCourierCost(level: number): number {
 }
 
 export function cashCourierCapacity(state: GameState): number {
-  return 16 + state.save.upgrades.workerSpeed * 2 + Math.max(0, cashCourierLevel(state) - 1) * 4;
+  return Math.round(cashPileCap(state) * COURIER_LOAD_SHARE * (1 + state.save.upgrades.workerSpeed * 0.1));
 }
 
 export function cashCourierSpeed(state: GameState): number {
@@ -315,35 +321,6 @@ export function nextPad(state: GameState): UnlockPad | null {
   if (!open.length) return null;
   open.sort((a, b) => a.remaining - b.remaining);
   return open.find((p) => p.remaining <= spendableCash(state) + state.cashPile + 8) ?? open[0];
-}
-
-export function applyOffline(state: GameState): void {
-  const elapsed = (Date.now() - state.save.lastSave) / 1000;
-  if (elapsed < 45) {
-    state.save.lastSave = Date.now();
-    return;
-  }
-  const workers = state.workers.length;
-  const machines = state.machines.length;
-  const capped = Math.min(elapsed, 8 * 3600);
-  state.save.lastSave = Date.now();
-  if (workers + machines <= 0) {
-    state.persist();
-    return;
-  }
-  const rate = workers * 0.55 + machines * 1.1 + state.stars * 0.15;
-  const earned = Math.floor(capped * rate);
-  if (earned <= 0) {
-    state.persist();
-    return;
-  }
-  state.cashPile += earned;
-  if (shouldShowReturnCard(capped, earned, state.save.tutorialDone)) {
-    state.ui.showReturn(capped, earned, state.cashPile);
-  } else {
-    state.ui.showOffline(capped, earned);
-  }
-  state.persist();
 }
 
 export function landUnlocked(state: GameState, landId?: string): boolean {

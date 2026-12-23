@@ -17,10 +17,11 @@ import { itemValue, shopStockCount, takeShopGood } from './economy';
 import { completeExport } from './exporting';
 import { burst, spawnFly } from './fx';
 import { farmLevel } from './progression';
-import { addCashToPile } from './treasury';
+import { payOrder } from './sessionContracts';
+import { addCashToPile, cashPileFull } from './treasury';
 
-const STALL_CUSTOMER_HARD_CAP = 8;
-const SHOP_CUSTOMER_CAP = 4;
+const STALL_CUSTOMER_HARD_CAP = 14;
+const SHOP_CUSTOMER_CAP = 7;
 const QUEUE_GAP_X = 26;
 const QUEUE_GAP_Y = 20;
 
@@ -88,7 +89,11 @@ export function updateMarket(state: GameState, dt: number): void {
         }
         continue;
       }
-      if (!buyer.shop && state.marketStock.length === 0) {
+      if (cashPileFull(state)) {
+        buyer.wait = Math.max(buyer.wait, 0.3);
+        continue;
+      }
+      if (!buyer.shop && !buyer.orderId && state.marketStock.length === 0) {
         buyer.wait = Math.min(buyer.wait, 0.18);
       }
       buyer.wait -= dt;
@@ -96,7 +101,7 @@ export function updateMarket(state: GameState, dt: number): void {
         completeBuyerPurchase(state, buyer);
         buyer.phase = 'depart';
         buyer.speed = 0;
-        buyer.carrying = true;
+        buyer.carrying = Boolean(buyer.item);
       }
     }
   }
@@ -117,10 +122,10 @@ function marketingExtra(state: GameState): number {
 }
 
 function stallCustomerCap(state: GameState, stock: number): number {
-  let base = 2;
-  if (stock > 0) base = 4;
-  if (stock >= 12) base = 5;
-  if (stock >= 28) base = 6;
+  let base = 3;
+  if (stock > 0) base = 7;
+  if (stock >= 12) base = 9;
+  if (stock >= 28) base = 10;
   if (feverActive(state) || state.rush.active) base += 1;
   return Math.min(STALL_CUSTOMER_HARD_CAP, base + marketingExtra(state));
 }
@@ -155,12 +160,12 @@ function stallBuyWait(stock: number): number {
 }
 
 function buyerSpeed(state: GameState, buyer: Buyer, stock: number): number {
-  if (buyer.kind === 'pakettiauto') return 290;
-  if (buyer.kind === 'vientirekka') return 225;
-  if (buyer.kind !== 'asiakas') return 250;
-  let speed = 156;
-  if (stock >= 16) speed += 14;
-  if (feverActive(state) || state.rush.active) speed += 10;
+  if (buyer.kind === 'pakettiauto') return 200;
+  if (buyer.kind === 'vientirekka') return 160;
+  if (buyer.kind !== 'asiakas') return 175;
+  let speed = 84;
+  if (stock >= 16) speed += 8;
+  if (feverActive(state) || state.rush.active) speed += 6;
   return speed;
 }
 
@@ -209,9 +214,14 @@ function buyerTarget(state: GameState, buyer: Buyer): { x: number; y: number } {
 }
 
 function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
+  if (buyer.orderId) {
+    payOrder(state, buyer);
+    return;
+  }
   if (buyer.shop) {
     const item = takeShopGood(state);
     if (!item) return;
+    buyer.item = item;
     const payout = itemValue(state, item, true);
     addCashToPile(state, payout);
     spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, 0.36, 26);
@@ -227,6 +237,7 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
   while (loaded < take && state.marketStock.length > 0) {
     const good = state.marketStock.shift();
     if (!good) break;
+    buyer.item = good.item;
     payout += itemValue(state, good.item);
     loaded += 1;
   }
@@ -240,8 +251,6 @@ function completeBuyerPurchase(state: GameState, buyer: Buyer): void {
     burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + CASH_PAD.h / 2, '#2fbf5a', loaded > 1 ? 10 : 6, 'coin');
     state.floaters.push({ x: buyer.x, y: buyer.y - 30, text: `+${payout} €`, life: 1, color: '#9dffb0' });
     state.audio.stack('cash');
-  } else if (loaded === 0) {
-    spawnFly(state, 'cash', buyer.x, buyer.y, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 20, 0.28, 16);
   }
 }
 

@@ -5,6 +5,7 @@ import { CropView } from './render/crops';
 import { DutyView } from './render/duties';
 import { GoalGhostView } from './render/goalGhost';
 import { ForemanView } from './render/foreman';
+import { FlowView } from './render/flows';
 import { GoldenCropView } from './render/goldenCrops';
 import { JuiceEffects } from './render/juiceEffects';
 import { OverlayView } from './render/overlays';
@@ -28,6 +29,7 @@ export class GameRenderer {
   private juice: JuiceEffects;
   private ghosts: GoalGhostView;
   private goldenCrops: GoldenCropView;
+  private flows: FlowView;
   private weatherFx: WeatherFxView;
   private vipTruck: VipTruckView;
   private foreman: ForemanView;
@@ -44,6 +46,7 @@ export class GameRenderer {
     this.juice = new JuiceEffects(this.sceneRig.scene);
     this.ghosts = new GoalGhostView(this.sceneRig.scene);
     this.goldenCrops = new GoldenCropView(this.sceneRig.scene);
+    this.flows = new FlowView(this.sceneRig.scene);
     this.weatherFx = new WeatherFxView(this.sceneRig.scene, makeMysteryCrate);
     this.vipTruck = new VipTruckView(makeVipTruck);
     this.foreman = new ForemanView();
@@ -87,10 +90,10 @@ export class GameRenderer {
     this.juice.sync(state, this.actors.playerRigGroup());
     this.ghosts.update(state);
     this.goldenCrops.update(state);
+    this.flows.update(state);
     this.weatherFx.update(state, this.sceneRig, this.sceneRig.scene);
     this.vipTruck.sync(state, this.sceneRig.scene);
     this.foreman.sync(state, this.sceneRig.scene);
-    this.juice.maybeSparkle(state);
     this.sceneRig.renderer.render(this.sceneRig.scene, this.sceneRig.camera);
     this.sceneRig.trackQuality(performance.now() - t0, state.time);
   }

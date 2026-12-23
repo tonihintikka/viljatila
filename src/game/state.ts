@@ -3,7 +3,6 @@ import type { GameUI } from './ui';
 import type {
   Actor,
   Buyer,
-  CameraFocus,
   DutyMarker,
   ExportState,
   Field,
@@ -53,8 +52,6 @@ export interface GameState {
   achievements: AchievementState;
   foreman: ForemanState;
   prestige: PrestigeState;
-  cameraFocus: CameraFocus | null;
-  sparkleCash: number;
   mill: Processor;
   bakery: Processor;
   oilPress: Processor;
@@ -77,6 +74,7 @@ export interface GameState {
   shopCd: number;
   rushCd: number;
   cashWarnCd: number;
+  celebrate: number;
   workshopArmed: boolean;
   licenseArmed: boolean;
   nextWorkerId: number;

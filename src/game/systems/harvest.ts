@@ -2,12 +2,10 @@ import { CROPS, FIELD_DEFS } from '../config';
 import { dist } from '../math';
 import type { GameState } from '../state';
 import type { Actor, Field, Stalk } from '../types';
-import { noteWorkerCycle } from './duties';
 import { noteCropHarvest } from './achievements';
 import { notePlayerHarvest } from './comboFever';
 import { burst } from './fx';
 import { harvestGoldenIfNeeded, noteStalkGrowth, seedGoldenCrops } from './goldenCrops';
-import { noteContractHarvest } from './sessionContracts';
 import { weatherGrowMul } from './weatherAndCrates';
 
 export function makeStalks(field: Field): Stalk[] {
@@ -90,11 +88,10 @@ export function updateHarvest(
     actor.carry.push(hit.field.crop);
     burst(state, hit.stalk.x, hit.stalk.y, CROPS[hit.field.crop].head, cuts > 2 ? 4 : 6);
     if (cuts >= 8) burst(state, hit.stalk.x, hit.stalk.y, '#f0c43a', 3);
-    harvestGoldenIfNeeded(state, hit.field, hit.stalk, actor);
+    harvestGoldenIfNeeded(state, hit.field.crop, hit.stalk, actor.carry, actor === state.player);
     noteCropHarvest(state, hit.field.crop);
     if (actor === state.player) {
       notePlayerHarvest(state, hit.field.crop, hit.stalk.x, hit.stalk.y, golden);
-      noteContractHarvest(state, hit.field.crop);
       if (state.harvestPops.length > 24) state.harvestPops.shift();
       state.harvestPops.push({
         item: hit.field.crop,
@@ -112,12 +109,15 @@ export function updateHarvest(
   if (actor === state.player) {
     state.audio.swish();
     state.audio.stack('grain');
-  } else if ('kind' in actor) {
-    noteWorkerCycle(actor as GameState['workers'][number]);
   }
 }
 
-export function nearestRipe(state: GameState, x: number, y: number): Stalk | null {
+export function nearestRipe(
+  state: GameState,
+  x: number,
+  y: number,
+  accept: (stalk: Stalk) => boolean = () => true,
+): Stalk | null {
   let best: Stalk | null = null;
   let bestD = Infinity;
   for (const field of state.fields) {
@@ -125,7 +125,7 @@ export function nearestRipe(state: GameState, x: number, y: number): Stalk | nul
     for (const stalk of field.stalks) {
       if (stalk.growth < 1) continue;
       const d = dist(x, y, stalk.x, stalk.y);
-      if (d < bestD) {
+      if (d < bestD && accept(stalk)) {
         bestD = d;
         best = stalk;
       }

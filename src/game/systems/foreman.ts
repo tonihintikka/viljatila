@@ -1,3 +1,4 @@
+import { FOREMAN_SHIFT_SECONDS } from '../config';
 import type { GameState } from '../state';
 import type { Actor } from '../types';
 import { dist } from '../math';
@@ -26,6 +27,7 @@ export interface ForemanState {
   patrol: number;
   cooldown: number;
   work: number;
+  shift: number;
   wakes: number;
   services: number;
 }
@@ -43,6 +45,7 @@ export function emptyForeman(level = 0): ForemanState {
     patrol: 0,
     cooldown: 0,
     work: 0,
+    shift: 0,
     wakes: 0,
     services: 0,
   };
@@ -72,7 +75,7 @@ function foremanTier(level: number): number {
 }
 
 export function foremanSpeed(level: number): number {
-  return [165, 192, 220][foremanTier(level) - 1];
+  return [100, 112, 124][foremanTier(level) - 1];
 }
 
 export function foremanRadius(level: number): number {
@@ -83,13 +86,18 @@ export function foremanCooldown(level: number): number {
   return [0.9, 0.55, 0.25][foremanTier(level) - 1];
 }
 
+export function foremanOnBreak(foreman: ForemanState): boolean {
+  return foreman.shift >= FOREMAN_SHIFT_SECONDS[foremanTier(foreman.level) - 1];
+}
+
 function foremanServiceSeconds(level: number): number {
   return [0.55, 0.45, 0.35][foremanTier(level) - 1];
 }
 
 export function updateForeman(state: GameState, dt: number): void {
   const foreman = state.foreman;
-  if (!foreman.hired) return;
+  if (!foreman.hired || foremanOnBreak(foreman)) return;
+  foreman.shift += dt;
   foreman.cooldown = Math.max(0, foreman.cooldown - dt);
   const radius = foremanRadius(foreman.level);
   const target = pickDuty(state);

@@ -26,7 +26,7 @@
           <div class="hud-row hud-status">
             <div class="chip" id="chip-coins" title="Talletettu saldo">
               <span class="chip-ico" data-ico="bank"></span>
-              <span class="chip-text"><span class="chip-kicker">Tili</span><span id="hud-coins">0</span> €</span>
+              <span class="chip-text"><span class="chip-kicker">Tili</span><span><span id="hud-coins">0</span> €</span></span>
             </div>
             <div class="chip" id="chip-carry" title="Repun täyttöaste">
               <span class="chip-ico" data-ico="pack"></span>
@@ -34,7 +34,7 @@
             </div>
             <div class="chip" id="chip-carried" title="Mukana kulkeva käteinen" hidden>
               <span class="chip-ico" data-ico="cash"></span>
-              <span class="chip-text"><span class="chip-kicker">Käteinen</span><span id="hud-carried">0</span> €</span>
+              <span class="chip-text"><span class="chip-kicker">Käteinen</span><span><span id="hud-carried">0</span> €</span></span>
             </div>
             <button type="button" class="chip chip-btn farm-menu-btn" id="btn-farm-menu" aria-label="Tilavalikko">
               <span class="chip-ico" data-ico="farm"></span>
@@ -80,9 +80,9 @@
           <span>Päivitykset</span>
         </button>
         <div class="thumb-gap" aria-hidden="true"></div>
-        <button type="button" id="btn-contracts" class="thumb-btn contracts-btn" aria-expanded="false" aria-label="Sopimukset">
+        <button type="button" id="btn-contracts" class="thumb-btn contracts-btn" aria-expanded="false" aria-label="Tilaukset">
           <span class="btn-ico" data-ico="contract"></span>
-          <span>Sopimukset</span>
+          <span>Tilaukset</span>
           <span id="contracts-badge" hidden>1</span>
         </button>
       </div>
@@ -116,6 +116,10 @@
               <span>Saavutuskirja</span>
               <span id="book-badge" hidden></span>
             </button>
+            <button type="button" class="menu-row" id="btn-chains">
+              <span class="btn-ico" data-ico="contract"></span>
+              <span>Tuotantoketjut</span>
+            </button>
             <button type="button" class="menu-row" id="chip-stars">
               <span class="btn-ico" data-ico="star"></span>
               <span>Tila-tähdet ja uusi tila</span>
@@ -129,6 +133,20 @@
               <span class="btn-ico" data-ico="mute"></span>
               <span id="mute-label">Äänet päällä</span>
             </button>
+          </div>
+        </div>
+      </div>
+
+      <div id="modal-chains" class="modal" hidden>
+        <div class="modal-card" role="dialog" aria-labelledby="chains-title">
+          <div class="sheet-head">
+            <h2 id="chains-title">Tuotantoketjut</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-chains" aria-label="Sulje tuotantoketjut">
+              <span class="btn-ico" data-ico="close"></span>
+            </button>
+          </div>
+          <div class="sheet-body">
+            <div id="chain-list"></div>
           </div>
         </div>
       </div>
@@ -164,12 +182,13 @@
       <div id="modal-contracts" class="modal" hidden>
         <div class="modal-card" role="dialog" aria-labelledby="con-title">
           <div class="sheet-head">
-            <h2 id="con-title">Sopimukset</h2>
-            <button type="button" class="icon-btn close-x" data-close="modal-contracts" aria-label="Sulje sopimukset">
+            <h2 id="con-title">Tilaukset</h2>
+            <button type="button" class="icon-btn close-x" data-close="modal-contracts" aria-label="Sulje tilaukset">
               <span class="btn-ico" data-ico="close"></span>
             </button>
           </div>
           <div class="sheet-body">
+            <p>Vie tavarat itse myyntikojulle. Tilaaja maksaa, kun hän hakee tilauksen.</p>
             <div id="contracts-list"></div>
           </div>
         </div>
@@ -198,21 +217,6 @@
               <button type="button" id="btn-reset-yes" class="danger-btn reset-yes-btn">Aloita alusta</button>
               <button type="button" id="btn-reset-no" class="close-btn">Peruuta</button>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div id="modal-offline" class="modal" hidden>
-        <div class="modal-card" role="dialog" aria-labelledby="off-title">
-          <div class="sheet-head">
-            <h2 id="off-title">Poissaolon tuotto</h2>
-            <button type="button" class="icon-btn close-x" data-close="modal-offline" aria-label="Sulje">
-              <span class="btn-ico" data-ico="close"></span>
-            </button>
-          </div>
-          <div class="sheet-body">
-            <p id="offline-text"></p>
-            <button type="button" class="collect-btn" data-close="modal-offline">Kerää</button>
           </div>
         </div>
       </div>
@@ -256,19 +260,6 @@
         </div>
       </div>
 
-      <div id="modal-return" class="modal" hidden>
-        <div class="modal-card" role="dialog" aria-labelledby="return-title">
-          <div class="sheet-head">
-            <h2 id="return-title">Tervetuloa takaisin!</h2>
-          </div>
-          <div class="sheet-body">
-            <p class="return-kicker">Mitä tilalla tapahtui</p>
-            <p id="return-time"></p>
-            <p id="return-body"></p>
-            <button type="button" id="btn-return-collect" class="collect-btn">Kerää rahat!</button>
-          </div>
-        </div>
-      </div>
     </div>
     <script type="module" src="/src/main.ts"></script>
   </body>

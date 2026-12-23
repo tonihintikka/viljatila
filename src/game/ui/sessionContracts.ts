@@ -3,6 +3,7 @@ export interface ContractHudSlot {
   progress: number;
   needed: number;
   reward: number;
+  golden: boolean;
 }
 
 export class SessionContractsUi {
@@ -53,9 +54,9 @@ export class SessionContractsUi {
     this.list.innerHTML = '';
     for (const slot of slots) {
       const row = document.createElement('div');
-      row.className = 'contract-row';
+      row.className = slot.golden ? 'contract-row golden' : 'contract-row';
       const pct = slot.needed > 0 ? Math.round((slot.progress / slot.needed) * 100) : 0;
-      row.innerHTML = `<strong>${slot.label}</strong><span>${slot.progress}/${slot.needed} · ${slot.reward} €</span><div class="contract-track"><div style="width:${pct}%"></div></div>`;
+      row.innerHTML = `<strong>${slot.label}</strong><span>${slot.progress >= slot.needed ? 'Tilaaja tulossa' : `${slot.progress}/${slot.needed}`} · ${slot.reward} €</span><div class="contract-track"><div style="width:${pct}%"></div></div>`;
       this.list.appendChild(row);
     }
   }

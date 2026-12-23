@@ -1,21 +1,19 @@
-import { CASH_PAD, CROPS } from '../config';
+import { CROPS } from '../config';
 import type { GameState } from '../state';
-import type { Actor, CropId, Field, Stalk } from '../types';
+import type { CropId, ItemId, Stalk } from '../types';
 import { noteGoldenHarvest } from './achievements';
-import { itemValue } from './economy';
-import { burst, spawnFly } from './fx';
-import { noteContractGolden } from './sessionContracts';
-import { addCashToPile } from './treasury';
+import { burst } from './fx';
 
 export const GOLDEN_CHANCE = 0.05;
-export const GOLDEN_VALUE_MUL = 5;
+export const GOLDEN_YIELD = 5;
 
 export interface GoldenCropState {
   harvested: number;
+  held: Partial<Record<ItemId, number>>;
 }
 
 export function emptyGoldenCrops(harvested = 0): GoldenCropState {
-  return { harvested: Math.max(0, Math.floor(harvested)) };
+  return { harvested: Math.max(0, Math.floor(harvested)), held: {} };
 }
 
 export function seedGoldenCrops(state: GameState): void {
@@ -67,57 +65,41 @@ export function forceGoldenNear(state: GameState, x: number, y: number): Stalk |
   return best;
 }
 
-export function harvestGoldenIfNeeded(
-  state: GameState,
-  field: Field,
-  stalk: Stalk,
-  actor: Actor,
-): boolean {
-  if (!stalk.golden) return false;
+export function harvestGoldenIfNeeded(state: GameState, crop: CropId, stalk: Stalk, carry: ItemId[], byPlayer: boolean): void {
+  if (!stalk.golden) return;
   stalk.golden = false;
-  const crop = field.crop;
-  const bonus = goldenCashBonus(state, crop);
-  const added = addCashToPile(state, bonus);
-  spawnFly(
-    state,
-    'cash',
-    stalk.x,
-    stalk.y,
-    CASH_PAD.x + CASH_PAD.w / 2,
-    CASH_PAD.y + CASH_PAD.h / 2,
-    0.42,
-    30,
-  );
+  for (let i = 1; i < GOLDEN_YIELD; i++) carry.push(crop);
   burst(state, stalk.x, stalk.y, '#ffd24a', 14);
-  burst(state, CASH_PAD.x + CASH_PAD.w / 2, CASH_PAD.y + 16, '#f0c43a', 10, 'coin');
+  const name = CROPS[crop].name.toLowerCase();
   state.floaters.push({
     x: stalk.x,
     y: stalk.y - 22,
-    text: '+5×!',
+    text: `Jättisato: ${GOLDEN_YIELD} × ${name}!`,
     life: 1.15,
     color: '#ffd24a',
   });
-  state.floaters.push({
-    x: CASH_PAD.x + CASH_PAD.w / 2,
-    y: CASH_PAD.y - 18,
-    text: `Kultasato +${added} €`,
-    life: 1.2,
-    color: '#ffe08a',
-  });
-  if (actor === state.player) {
-    state.golden.harvested += 1;
-    noteGoldenHarvest(state);
-    noteContractGolden(state);
-    state.audio.goldenHarvest();
-    state.ui.showToast(`Kultakasvi! Jättisato +${added} € Raha-alueelle`);
-  } else {
-    state.audio.coin();
-  }
-  return true;
+  if (!byPlayer) return;
+  state.golden.harvested += 1;
+  noteGoldenHarvest(state);
+  state.golden.held[crop] = (state.golden.held[crop] ?? 0) + GOLDEN_YIELD;
+  state.audio.goldenHarvest();
+  const ordered = state.contracts.slots.some((slot) => slot.kind === 'golden' && slot.item === crop && slot.progress < slot.needed);
+  state.ui.showToast(ordered ? `Kultakasvi! Vie ${GOLDEN_YIELD} × ${name} kojulle kultaiseen tilaukseen` : `Kultakasvi! ${GOLDEN_YIELD} × ${name} reppuun`);
 }
 
-export function goldenCashBonus(state: GameState, crop: CropId): number {
-  return Math.max(CROPS[crop].value * GOLDEN_VALUE_MUL, itemValue(state, crop) * (GOLDEN_VALUE_MUL - 1));
+export function hasGoldenGood(state: GameState, item: ItemId): boolean {
+  return (state.golden.held[item] ?? 0) > 0;
+}
+
+export function takeGoldenGood(state: GameState, item: ItemId): void {
+  state.golden.held[item] = Math.max(0, (state.golden.held[item] ?? 0) - 1);
+}
+
+export function clampGoldenGoods(state: GameState): void {
+  for (const item of Object.keys(state.golden.held) as ItemId[]) {
+    const carried = state.player.carry.filter((good) => good === item).length;
+    state.golden.held[item] = Math.min(state.golden.held[item] ?? 0, carried);
+  }
 }
 
 export function serializeGoldenFields(state: GameState): Record<string, number[]> {

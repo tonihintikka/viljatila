@@ -6,6 +6,7 @@ import {
   CASH_PAD,
   CASH_PICKUP_RADIUS,
   CROPS,
+  MACHINE_LOAD,
   MILL_IN,
   MILL_OUT,
   OFFICE_DROP,
@@ -13,20 +14,21 @@ import {
   OIL_OUT,
   SELL_ZONE,
   SHOP_IN,
+  processorCap,
   workerSpeedFor,
 } from '../config';
 import { dist, inRect } from '../math';
 import type { GameState } from '../state';
-import type { ItemId, Machine, MachineKind, Worker, WorkerKind } from '../types';
-import { noteWorkerCycle, tickWorkerBoost } from './duties';
-import { itemValue, updateSell } from './economy';
+import type { Field, ItemId, Machine, MachineKind, Processor, Stalk, Worker, WorkerKind } from '../types';
+import { noteWorkerCycle, tickShift, tickWorkerBoost } from './duties';
+import { shopStockCount, updateSell } from './economy';
 import { burst, spawnFly } from './fx';
-import { noteContractDeposit } from './sessionContracts';
 import { noteCropHarvest } from './achievements';
-import { goldenCashBonus, noteStalkGrowth } from './goldenCrops';
+import { harvestGoldenIfNeeded, noteStalkGrowth } from './goldenCrops';
 import { nearestRipe, updateHarvest } from './harvest';
 import { moveActor } from './movement';
-import { addCashToPile } from './treasury';
+import { cashCourierCapacity } from './progression';
+import { cashPileCap } from './treasury';
 
 export function spawnWorker(state: GameState, kind: WorkerKind): void {
   state.workers.push({
@@ -44,6 +46,7 @@ export function spawnWorker(state: GameState, kind: WorkerKind): void {
     wait: 0,
     tired: false,
     workCycles: 0,
+    shift: 0,
     boost: 0,
     cashCarry: 0,
   });
@@ -68,6 +71,7 @@ export function spawnMachine(state: GameState, kind: MachineKind): void {
     serviceProgress: 0,
     workTime: 0,
     level: 1,
+    carry: [],
   });
 }
 
@@ -78,10 +82,10 @@ export function updateWorkers(state: GameState, dt: number): void {
     w.harvestCd = Math.max(0, w.harvestCd - dt);
     w.wait = Math.max(0, w.wait - dt);
     tickWorkerBoost(w, dt);
+    if (w.kind !== 'myyja') tickShift(w, dt);
     if (w.tired) continue;
     if (w.kind === 'kassalahetti') {
-      const level = state.pads.find((p) => p.id === 'unlock-kassalahetti')?.level ?? 1;
-      w.capacity = 16 + state.save.upgrades.workerSpeed * 2 + Math.max(0, level - 1) * 4;
+      w.capacity = cashCourierCapacity(state);
     }
     if (w.kind === 'renki') thinkRenki(state, w);
     else if (w.kind === 'kuljettaja') thinkCarrier(state, w);
@@ -99,88 +103,111 @@ export function updateWorkers(state: GameState, dt: number): void {
     if (w.kind === 'renki') {
       updateHarvest(state, w, dt, 30, 0.22);
     }
-    if (inRect(w.x, w.y, SELL_ZONE, 10) && w.carry.length) {
-      const before = w.carry.length;
-      updateSell(state, w, dt, false);
-      if (w.carry.length < before) noteWorkerCycle(w);
+    if (w.wait <= 0 && unloadOne(state, w, dt)) {
+      w.wait = 0.08;
+      if (!w.carry.length) noteWorkerCycle(w);
     }
-    depositWorker(state, w);
   }
 }
 
-function depositWorker(state: GameState, w: Worker): void {
-  if (w.wait > 0) return;
-  const drops: { open: boolean; rect: typeof MILL_IN; match: (item: ItemId) => boolean; add: () => void }[] = [
+interface DropSite {
+  id: string;
+  rect: typeof MILL_IN;
+  open: boolean;
+  stored: number;
+  cap: number;
+  accepts: ItemId[];
+  add: (item: ItemId) => void;
+}
+
+function dropSites(state: GameState): DropSite[] {
+  const station = (id: string, proc: Processor, rect: typeof MILL_IN, accepts: ItemId[]): DropSite => ({
+    id,
+    rect,
+    open: proc.unlocked,
+    stored: proc.input,
+    cap: processorCap(proc.level),
+    accepts,
+    add: () => {
+      proc.input += 1;
+    },
+  });
+  return [
     {
-      open: state.mill.unlocked,
-      rect: MILL_IN,
-      match: (c) => c === 'vehna' || c === 'ohra',
-      add: () => {
-        state.mill.input += 1;
+      id: 'shop',
+      rect: SHOP_IN,
+      open: state.shop.unlocked,
+      stored: shopStockCount(state),
+      cap: processorCap(state.shop.level) + 8,
+      accepts: ['leipa', 'oljy', 'tilajuoma', 'mansikka'],
+      add: (item) => {
+        state.shop.stock[item] = (state.shop.stock[item] ?? 0) + 1;
       },
     },
-    {
-      open: state.bakery.unlocked,
-      rect: BAKERY_IN,
-      match: (c) => c === 'jauho',
-      add: () => {
-        state.bakery.input += 1;
-      },
-    },
-    {
-      open: state.oilPress.unlocked,
-      rect: OIL_IN,
-      match: (c) => c === 'rypsi' || c === 'auringonkukka',
-      add: () => {
-        state.oilPress.input += 1;
-      },
-    },
-    {
-      open: state.brewery.unlocked,
-      rect: BREW_IN,
-      match: (c) => c === 'ohra' || c === 'vehna',
-      add: () => {
-        state.brewery.input += 1;
-      },
-    },
+    station('oil', state.oilPress, OIL_IN, ['rypsi', 'auringonkukka']),
+    station('bakery', state.bakery, BAKERY_IN, ['jauho']),
+    station('brewery', state.brewery, BREW_IN, ['ohra']),
+    station('mill', state.mill, MILL_IN, ['vehna', 'ohra']),
   ];
-  for (const drop of drops) {
-    if (!drop.open || !inRect(w.x, w.y, drop.rect, 8)) continue;
-    const idx = w.carry.findIndex(drop.match);
-    if (idx < 0) continue;
-    w.carry.splice(idx, 1);
-    drop.add();
-    w.wait = 0.08;
-    return;
+}
+
+type Hauler = Pick<Worker, 'x' | 'y' | 'carry' | 'dropAt'>;
+
+function dropRect(state: GameState, load: Hauler): typeof MILL_IN {
+  const usable = dropSites(state).filter((site) => site.open && load.carry.some((item) => site.accepts.includes(item)));
+  let site = usable.find((row) => row.id === load.dropAt);
+  if (!site && load.dropAt !== 'market') {
+    site = usable.find((row) => row.stored + load.carry.length <= row.cap);
+    load.dropAt = site?.id ?? 'market';
   }
-  if (state.shop.unlocked && inRect(w.x, w.y, SHOP_IN, 8)) {
-    const idx = w.carry.findIndex((c) => c === 'leipa' || c === 'oljy' || c === 'tilajuoma' || c === 'mansikka');
-    if (idx >= 0) {
-      const item = w.carry.splice(idx, 1)[0];
-      state.shop.stock[item] = (state.shop.stock[item] ?? 0) + 1;
-      w.wait = 0.08;
+  return site?.rect ?? SELL_ZONE;
+}
+
+function deliverLoad(state: GameState, w: Worker): void {
+  const rect = dropRect(state, w);
+  w.tx = rect.x + rect.w / 2;
+  w.ty = rect.y + rect.h / 2;
+}
+
+function unloadOne(state: GameState, load: Hauler, dt: number): boolean {
+  if (!load.dropAt || !load.carry.length) return false;
+  const before = load.carry.length;
+  if (load.dropAt === 'market') {
+    updateSell(state, load, dt, false);
+  } else {
+    const site = dropSites(state).find((row) => row.id === load.dropAt);
+    const idx = site ? load.carry.findIndex((item) => site.accepts.includes(item)) : -1;
+    if (!site || idx < 0) {
+      load.dropAt = undefined;
+      return false;
     }
+    if (!inRect(load.x, load.y, site.rect, 8)) return false;
+    if (site.stored >= site.cap) {
+      load.dropAt = 'market';
+      return false;
+    }
+    const [item] = load.carry.splice(idx, 1);
+    site.add(item);
+    spawnFly(state, 'item', load.x, load.y, site.rect.x + site.rect.w / 2, site.rect.y, 0.28, 16, item);
   }
+  if (load.carry.length === before) return false;
+  if (!load.carry.length) load.dropAt = undefined;
+  return true;
+}
+
+function pickStalk(state: GameState, w: Worker): Stalk | null {
+  const others = state.workers.filter((o) => o !== w && !o.tired && !o.dropAt && (o.kind === 'renki' || o.kind === 'kuljettaja'));
+  const free = (stalk: Stalk) => others.every((o) => dist(o.tx, o.ty, stalk.x, stalk.y) > 40);
+  return nearestRipe(state, w.x, w.y, free) ?? nearestRipe(state, w.x, w.y);
 }
 
 function thinkRenki(state: GameState, w: Worker): void {
-  if (w.carry.length >= w.capacity || (w.carry.length > 0 && !nearestRipe(state, w.x, w.y))) {
-    if (state.oilPress.unlocked && w.carry.some((c) => c === 'rypsi' || c === 'auringonkukka')) {
-      w.tx = OIL_IN.x + OIL_IN.w / 2;
-      w.ty = OIL_IN.y + OIL_IN.h / 2;
-    } else if (state.mill.unlocked && w.carry.some((c) => c === 'vehna' || c === 'ohra')) {
-      w.tx = MILL_IN.x + MILL_IN.w / 2;
-      w.ty = MILL_IN.y + MILL_IN.h / 2;
-    } else {
-      w.tx = SELL_ZONE.x + SELL_ZONE.w / 2;
-      w.ty = SELL_ZONE.y + SELL_ZONE.h / 2;
-    }
-    return;
-  }
-  const ripe = nearestRipe(state, w.x, w.y);
+  const ripe = w.dropAt || w.carry.length >= w.capacity ? null : pickStalk(state, w);
   if (ripe) {
     w.tx = ripe.x;
     w.ty = ripe.y;
+  } else if (w.carry.length > 0) {
+    deliverLoad(state, w);
   } else {
     w.tx = SELL_ZONE.x + 40;
     w.ty = SELL_ZONE.y + 40;
@@ -188,79 +215,41 @@ function thinkRenki(state: GameState, w: Worker): void {
 }
 
 function thinkCarrier(state: GameState, w: Worker): void {
-  if (w.carry.length > 0) {
-    if (state.shop.unlocked && w.carry.some((c) => c === 'leipa' || c === 'oljy' || c === 'tilajuoma' || c === 'mansikka')) {
-      w.tx = SHOP_IN.x + 40;
-      w.ty = SHOP_IN.y + 20;
-    } else if (state.bakery.unlocked && w.carry.includes('jauho')) {
-      w.tx = BAKERY_IN.x + 40;
-      w.ty = BAKERY_IN.y + 20;
-    } else if (state.brewery.unlocked && w.carry.some((c) => c === 'ohra' || c === 'vehna')) {
-      w.tx = BREW_IN.x + 40;
-      w.ty = BREW_IN.y + 20;
-    } else {
-      w.tx = SELL_ZONE.x + SELL_ZONE.w / 2;
-      w.ty = SELL_ZONE.y + SELL_ZONE.h / 2;
-    }
+  if (w.dropAt || w.carry.length >= w.capacity) {
+    deliverLoad(state, w);
     return;
   }
-  const pickups: { open: boolean; output: number; x: number; y: number; item: ItemId; take: () => void }[] = [
-    {
-      open: state.oilPress.unlocked,
-      output: state.oilPress.output,
-      x: OIL_OUT.x + 40,
-      y: OIL_OUT.y + 20,
-      item: 'oljy',
-      take: () => {
-        state.oilPress.output -= 1;
-      },
-    },
-    {
-      open: state.brewery.unlocked,
-      output: state.brewery.output,
-      x: BREW_OUT.x + 40,
-      y: BREW_OUT.y + 20,
-      item: 'tilajuoma',
-      take: () => {
-        state.brewery.output -= 1;
-      },
-    },
-    {
-      open: state.bakery.unlocked,
-      output: state.bakery.output,
-      x: BAKERY_OUT.x + 40,
-      y: BAKERY_OUT.y + 20,
-      item: 'leipa',
-      take: () => {
-        state.bakery.output -= 1;
-      },
-    },
-    {
-      open: state.mill.unlocked,
-      output: state.mill.output,
-      x: MILL_OUT.x + 40,
-      y: MILL_OUT.y + 20,
-      item: 'jauho',
-      take: () => {
-        state.mill.output -= 1;
-      },
-    },
+  const pickups: { proc: Processor; rect: typeof MILL_OUT; item: ItemId }[] = [
+    { proc: state.oilPress, rect: OIL_OUT, item: 'oljy' },
+    { proc: state.brewery, rect: BREW_OUT, item: 'tilajuoma' },
+    { proc: state.bakery, rect: BAKERY_OUT, item: 'leipa' },
+    { proc: state.mill, rect: MILL_OUT, item: 'jauho' },
   ];
-  for (const pick of pickups) {
-    if (!pick.open || pick.output <= 0) continue;
-    w.tx = pick.x;
-    w.ty = pick.y;
-    if (dist(w.x, w.y, w.tx, w.ty) < 24 && w.carry.length < w.capacity) {
-      pick.take();
+  const holding = w.carry[0];
+  const ready = pickups.filter((row) => row.proc.unlocked && row.proc.output > 0 && (!holding || row.item === holding));
+  const pick = ready.sort((a, b) => b.proc.output - a.proc.output)[0];
+  if (pick) {
+    w.tx = pick.rect.x + 40;
+    w.ty = pick.rect.y + 20;
+    if (dist(w.x, w.y, w.tx, w.ty) < 24 && w.wait <= 0) {
+      pick.proc.output -= 1;
       w.carry.push(pick.item);
+      w.wait = 0.08;
+      spawnFly(state, 'item', w.tx, w.ty, w.x, w.y, 0.24, 14, pick.item);
     }
     return;
   }
-  const ripe = nearestRipe(state, w.x, w.y);
+  if (holding && pickups.some((row) => row.item === holding)) {
+    deliverLoad(state, w);
+    return;
+  }
+  const ripe = pickStalk(state, w);
   if (ripe) {
     w.tx = ripe.x;
     w.ty = ripe.y;
     updateHarvest(state, w, 0, 28, 0.28);
+  } else if (holding) {
+    deliverLoad(state, w);
   } else {
     w.tx = 900;
     w.ty = 560;
@@ -305,7 +294,6 @@ function thinkCashCourier(state: GameState, w: Worker, dt: number): void {
     const drop = Math.min(w.cashCarry, Math.max(1, Math.ceil(w.cashCarry * 0.28)));
     w.cashCarry -= drop;
     state.coins += drop;
-    noteContractDeposit(state, drop);
     w.wait = 0.1;
     spawnFly(state, 'cash', w.x, w.y, officeX, officeY - 10, 0.32, 22);
     if (w.cashCarry <= 0) {
@@ -320,7 +308,7 @@ function thinkCashCourier(state: GameState, w: Worker, dt: number): void {
     }
     return;
   }
-  if (state.cashPile > 0 && w.cashCarry < w.capacity) {
+  if (state.cashPile > 0 && (w.cashCarry > 0 || state.cashPile >= Math.min(w.capacity, cashPileCap(state) * 0.15))) {
     w.tx = cashX;
     w.ty = cashY;
     const near =
@@ -340,7 +328,59 @@ function thinkCashCourier(state: GameState, w: Worker, dt: number): void {
   void dt;
 }
 
-const MACHINE_TRANSIT_SPEED = 230;
+const MACHINE_TRANSIT_SPEED = 150;
+const HAUL_ROAD_Y = 500;
+
+function haulRoute(fromField: { x: number; y: number }, to: { x: number; y: number }): { x: number; y: number }[] {
+  const lane = fromField.x < 560 ? 570 : 1066;
+  const last = to.x > 1600 && to.y > 540 ? 1690 : to.x;
+  return [{ x: lane, y: fromField.y }, { x: lane, y: HAUL_ROAD_Y }, { x: last, y: HAUL_ROAD_Y }, { x: last, y: to.y }, to];
+}
+
+function fieldCenter(field: Field): { x: number; y: number } {
+  return { x: field.rect.x + field.rect.w / 2, y: field.rect.y + field.rect.h / 2 };
+}
+
+function machineDrop(state: GameState, m: Machine): { x: number; y: number } {
+  const rect = dropRect(state, m);
+  return { x: rect.x + rect.w / 2, y: rect.y + rect.h + 4 };
+}
+
+function haul(state: GameState, m: Machine, field: Field, dt: number): boolean {
+  if (!m.route && !m.dropAt) {
+    if (m.carry.length < MACHINE_LOAD[m.kind]) return false;
+    m.route = haulRoute(m, machineDrop(state, m));
+  }
+  const next = m.route?.[0];
+  if (next) {
+    const gap = dist(m.x, m.y, next.x, next.y);
+    const step = Math.min(gap, MACHINE_TRANSIT_SPEED * dt);
+    if (gap > 0.5) {
+      m.angle = Math.atan2(next.y - m.y, next.x - m.x);
+      m.x += ((next.x - m.x) / gap) * step;
+      m.y += ((next.y - m.y) / gap) * step;
+    }
+    if (gap - step < 0.5) m.route?.shift();
+    return true;
+  }
+  m.route = undefined;
+  if (!m.dropAt) {
+    m.transit = true;
+    return false;
+  }
+  m.harvestCd -= dt;
+  if (m.harvestCd > 0) return true;
+  m.harvestCd = 0.1;
+  const from = m.dropAt;
+  unloadOne(state, m, dt);
+  if (!m.carry.length) {
+    m.route = haulRoute(fieldCenter(field), m).reverse().slice(1);
+  } else if (m.dropAt !== from) {
+    const to = machineDrop(state, m);
+    m.route = [{ x: m.x, y: HAUL_ROAD_Y }, { x: to.x, y: HAUL_ROAD_Y }, to];
+  }
+  return true;
+}
 
 export function updateMachines(state: GameState, dt: number): void {
   const fields = state.fields.filter((f) => f.unlocked);
@@ -348,7 +388,7 @@ export function updateMachines(state: GameState, dt: number): void {
   for (const m of state.machines) {
     if (m.needService) continue;
     m.workTime += dt;
-    const serviceEvery = m.kind === 'puimuri' ? 16 : m.kind === 'kylvokone' ? 22 : 20;
+    const serviceEvery = m.kind === 'puimuri' ? 45 : 60;
     if (m.workTime >= serviceEvery) {
       m.needService = true;
       m.serviceProgress = 0;
@@ -361,6 +401,7 @@ export function updateMachines(state: GameState, dt: number): void {
       });
       continue;
     }
+    if (haul(state, m, fields[Math.floor(m.t) % fields.length], dt)) continue;
     const speed = (m.kind === 'puimuri' ? 0.35 : m.kind === 'kuljetusauto' ? 0.42 : 0.25) * (1 + (m.level - 1) * 0.12);
     if (!m.transit) m.t = Math.max(0, m.t + dt * speed);
     const fieldIndex = Math.floor(m.t) % fields.length;
@@ -416,17 +457,13 @@ function harvestWithMachine(
 ): void {
   for (const f of fields) {
     for (const stalk of f.stalks) {
+      if (m.carry.length >= MACHINE_LOAD[m.kind]) return;
       if (stalk.growth >= 1 && dist(m.x, m.y, stalk.x, stalk.y) < radius) {
-        const golden = Boolean(stalk.golden);
         stalk.growth = 0;
-        stalk.golden = false;
-        const base = Math.max(1, Math.round(itemValue(state, f.crop) * 0.6));
-        addCashToPile(state, golden ? Math.max(base * 5, goldenCashBonus(state, f.crop)) : base);
+        m.carry.push(f.crop);
+        harvestGoldenIfNeeded(state, f.crop, stalk, m.carry, false);
         noteCropHarvest(state, f.crop);
-        burst(state, stalk.x, stalk.y, golden ? '#ffd24a' : CROPS[f.crop].head, golden ? 8 : 3);
-        if (golden) {
-          state.floaters.push({ x: stalk.x, y: stalk.y - 18, text: '+5×!', life: 0.9, color: '#ffd24a' });
-        }
+        burst(state, stalk.x, stalk.y, CROPS[f.crop].head, 3);
       }
     }
   }

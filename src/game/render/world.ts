@@ -333,7 +333,7 @@ export class WorldView {
       h: 48,
     });
     if (this.cashLabel) {
-      this.queueLabel(this.cashLabel, '€', 'Hae rahat', `${Math.floor(state.cashPile)} €`, CASH_PAD);
+      this.queueLabel(this.cashLabel, '€', 'Hae rahat', `${Math.floor(state.cashPile)} / ${state.cashCap} €`, CASH_PAD);
     }
     if (this.marketLabel) {
       this.queueLabel(this.marketLabel, 'M', 'Myynti', `${state.marketStock} tavaraa`, {

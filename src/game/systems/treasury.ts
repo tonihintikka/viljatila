@@ -1,18 +1,28 @@
 import {
   CASH_NEAR_FULL,
   CASH_PAD,
+  CASH_CAP_BASE,
+  CASH_CAP_PER_LEVEL,
   CASH_PICKUP_RADIUS,
-  CASH_PILE_CAP,
   OFFICE_DROP,
 } from '../config';
 import { dist, inRect } from '../math';
 import type { GameState } from '../state';
+import { saleMultiplier } from './economy';
 import { burst, spawnFly } from './fx';
 import { noteRevenue } from './prestige';
-import { noteContractCash, noteContractDeposit } from './sessionContracts';
+import { farmLevel } from './progression';
+
+export function cashPileCap(state: GameState): number {
+  return Math.round((CASH_CAP_BASE + CASH_CAP_PER_LEVEL * farmLevel(state)) * saleMultiplier(state));
+}
 
 export function cashPileRatio(state: GameState): number {
-  return CASH_PILE_CAP <= 0 ? 0 : state.cashPile / CASH_PILE_CAP;
+  return state.cashPile / cashPileCap(state);
+}
+
+export function cashPileFull(state: GameState): boolean {
+  return state.cashPile >= cashPileCap(state);
 }
 
 export function cashPileNearlyFull(state: GameState): boolean {
@@ -45,12 +55,12 @@ export function updateCashPickup(state: GameState, dt: number): void {
   state.cashWarnCd -= dt;
   const cx = CASH_PAD.x + CASH_PAD.w / 2;
   const cy = CASH_PAD.y + CASH_PAD.h / 2;
-  if (cashPileNearlyFull(state) && state.cashWarnCd <= 0) {
+  if (cashPileFull(state) && state.cashWarnCd <= 0) {
     state.cashWarnCd = 2.4;
     state.floaters.push({
       x: cx,
       y: cy - 36,
-      text: 'Kassa täynnä!',
+      text: 'Kassa täynnä – asiakkaat odottavat!',
       life: 1.3,
       color: '#ffe08a',
     });
@@ -64,7 +74,6 @@ export function updateCashPickup(state: GameState, dt: number): void {
   const take = Math.min(state.cashPile, Math.max(1, Math.ceil(state.cashPile * 0.22)));
   state.cashPile -= take;
   state.carriedCash += take;
-  noteContractCash(state, take);
   state.cashCd = 0.06;
   spawnFly(state, 'cash', cx, cy, state.player.x, state.player.y, 0.38, 34);
   state.floaters.push({
@@ -84,7 +93,6 @@ export function updateOfficeDeposit(state: GameState, dt: number): void {
   const drop = Math.min(state.carriedCash, Math.max(1, Math.ceil(state.carriedCash * 0.24)));
   state.carriedCash -= drop;
   state.coins += drop;
-  noteContractDeposit(state, drop);
   state.officeCd = 0.06;
   const ox = OFFICE_DROP.x + OFFICE_DROP.w / 2;
   const oy = OFFICE_DROP.y + OFFICE_DROP.h / 2;

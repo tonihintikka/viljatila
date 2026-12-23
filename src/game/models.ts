@@ -448,7 +448,7 @@ export function makeForeman(): THREE.Group {
   return g;
 }
 
-const CUSTOMER_OUTFITS = [0xc45c4a, 0x3d6ea8, 0xd4a017, 0x6b4c9a, 0x2f8f7a, 0xc46b2c];
+const CUSTOMER_OUTFITS = [0xc45c4a, 0x3d6ea8, 0xd4a017, 0x6b4c9a, 0x2f8f7a, 0xc46b2c, 0xffd24a];
 
 export function makeCustomer(outfit: number): THREE.Group {
   const g = new THREE.Group();

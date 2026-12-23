@@ -157,7 +157,7 @@ function updateVipTruck(state: GameState, dt: number): void {
     return;
   }
   if (vip.phase === 'arrive') {
-    drive(vip, { x: LOADING_BAY.x + 64, y: LOADING_BAY.y + 8 }, 280, true, dt);
+    drive(vip, { x: LOADING_BAY.x + 64, y: LOADING_BAY.y + 8 }, 185, true, dt);
     if (dist(vip.x, vip.y, LOADING_BAY.x + 64, LOADING_BAY.y + 8) <= 8) {
       vip.phase = 'parked';
       vip.remaining = VIP_PARK_SECONDS;
@@ -175,7 +175,7 @@ function updateVipTruck(state: GameState, dt: number): void {
   }
   if (vip.phase === 'depart') {
     const exit = vip.fromLeft ? DRIVE_RIGHT : DRIVE_LEFT;
-    drive(vip, exit, 290, false, dt);
+    drive(vip, exit, 200, false, dt);
     if (dist(vip.x, vip.y, exit.x, exit.y) <= 18) {
       state.vipEvents.vip = emptyVipTruck();
       state.vipEvents.vipCd = VIP_INTERVAL_MIN + Math.random() * (VIP_INTERVAL_MAX - VIP_INTERVAL_MIN);

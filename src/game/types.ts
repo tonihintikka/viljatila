@@ -128,8 +128,10 @@ export interface Worker extends Actor {
   wait: number;
   tired: boolean;
   workCycles: number;
+  shift: number;
   boost: number;
   cashCarry: number;
+  dropAt?: string;
 }
 
 export type MachineKind = 'traktori' | 'puimuri' | 'kuljetusauto' | 'kylvokone';
@@ -145,6 +147,9 @@ export interface Machine {
   serviceProgress: number;
   workTime: number;
   level: number;
+  carry: ItemId[];
+  dropAt?: string;
+  route?: { x: number; y: number }[];
   fieldId?: string;
   reverse?: boolean;
   transit?: boolean;
@@ -229,13 +234,6 @@ export interface HarvestPopFx {
   dur: number;
 }
 
-export interface CameraFocus {
-  x: number;
-  y: number;
-  left: number;
-  duration: number;
-}
-
 export interface PopFx {
   id: string;
   x: number;
@@ -260,6 +258,8 @@ export interface Buyer {
   rush?: boolean;
   shop?: boolean;
   exportJob?: boolean;
+  orderId?: string;
+  item?: ItemId;
   speed?: number;
 }
 
@@ -332,6 +332,7 @@ export interface SaveData {
   starFlags?: string[];
   starBase?: number;
   foremanLevel?: number;
+  session?: unknown;
 }
 
 export interface SavedAchievements {
@@ -388,7 +389,7 @@ export interface HudSnapshot {
   boostActive: boolean;
   boostLabel: string;
   contractsReady: number;
-  contracts: { label: string; progress: number; needed: number; reward: number }[];
+  contracts: { label: string; progress: number; needed: number; reward: number; golden: boolean }[];
   bookUnread: number;
   bookBonusLabel: string;
   estateName: string;
