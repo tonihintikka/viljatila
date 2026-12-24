@@ -198,10 +198,21 @@ export function loadSave(): SaveData {
       starBase: parsed.starBase === undefined ? undefined : sanitizeCashPile(parsed.starBase),
       foremanLevel: sanitizeLevel(parsed.foremanLevel, 3),
       session: parsed.session,
+      demand: sanitizeDemand(parsed.demand),
     };
   } catch {
     return defaultSave();
   }
+}
+
+function sanitizeDemand(value: unknown): SaveData['demand'] {
+  if (!value || typeof value !== 'object') return undefined;
+  const src = value as Partial<NonNullable<SaveData['demand']>>;
+  const asked: NonNullable<SaveData['demand']>['asked'] = {};
+  if (src.asked && typeof src.asked === 'object') {
+    for (const [key, n] of Object.entries(src.asked)) if (key in ITEMS) asked[key as ItemId] = sanitizeCashPile(n);
+  }
+  return { asked, served: sanitizeCashPile(src.served) };
 }
 
 function sanitizeGoldenFields(value: unknown): Record<string, number[]> | undefined {

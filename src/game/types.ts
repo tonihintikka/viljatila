@@ -106,6 +106,7 @@ export interface UnlockPad {
   minHarvest?: number;
   buildingId?: BuildingId;
   machineKind?: Machine['kind'];
+  demandLocked?: boolean;
 }
 
 export interface Actor {
@@ -244,6 +245,12 @@ export interface PopFx {
 export type BuyerKind = 'asiakas' | 'pakettiauto' | 'kuormaauto' | 'vientirekka';
 export type BuyerPhase = 'arrive' | 'buy' | 'depart';
 
+export interface BuyerWish {
+  item: ItemId;
+  count: number;
+  got: number;
+}
+
 export interface Buyer {
   id: number;
   kind: BuyerKind;
@@ -261,6 +268,9 @@ export interface Buyer {
   orderId?: string;
   item?: ItemId;
   speed?: number;
+  want?: BuyerWish;
+  dream?: ItemId;
+  patience?: number;
 }
 
 export interface MarketGood {
@@ -333,6 +343,12 @@ export interface SaveData {
   starBase?: number;
   foremanLevel?: number;
   session?: unknown;
+  demand?: SavedDemand;
+}
+
+export interface SavedDemand {
+  asked: Partial<Record<ItemId, number>>;
+  served: number;
 }
 
 export interface SavedAchievements {

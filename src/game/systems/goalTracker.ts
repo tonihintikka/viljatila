@@ -1,6 +1,8 @@
 import { CASH_PAD, LICENSE_INFO, LICENSE_ORDER, MARKET_STALL, SELL_ZONE, UPGRADE_INFO, licenseCost, upgradeCost } from '../config';
 import type { GameState } from '../state';
+import type { WishStep } from './demand';
 import type { NextGoal, UnlockPad, UpgradeId } from '../types';
+import { ASKS_TO_OPEN, DEMAND_SPOT, PARTITIVE, padDemand, pendingDemand, wishStep } from './demand';
 import { currentPadCost, nextPad, padActive } from './progression';
 import { spendableCash } from './treasury';
 
@@ -18,6 +20,9 @@ export interface GoalProgress {
 }
 
 export function trackGoal(state: GameState): GoalProgress {
+  const wanted = nextPad(state);
+  const opensDemand = wanted && (padDemand(wanted) || !wanted.requires.length);
+  if (wanted && opensDemand && wanted.remaining <= spendableCash(state)) return padProgress(state, wanted);
   if (state.cashPile >= 18) {
     const missing = Math.floor(state.cashPile);
     return {
@@ -47,6 +52,8 @@ export function trackGoal(state: GameState): GoalProgress {
       kind: 'office',
     };
   }
+  const wish = wishStep(state);
+  if (wish?.deliver) return wishProgress(state, wish);
   if (state.player.carry.length > 0) {
     const fill = Math.round((state.player.carry.length / Math.max(1, state.player.capacity)) * 100);
     return {
@@ -64,6 +71,7 @@ export function trackGoal(state: GameState): GoalProgress {
   }
   const affordable = nextPad(state);
   if (affordable && affordable.remaining <= spendableCash(state)) return padProgress(state, affordable);
+  if (wish) return wishProgress(state, wish);
   const ripe = nearestRipeField(state);
   if (ripe) {
     return {
@@ -164,12 +172,44 @@ export function trackGoal(state: GameState): GoalProgress {
   };
 }
 
+function wishProgress(state: GameState, wish: WishStep): GoalProgress {
+  return {
+    name: 'Asiakas',
+    label: wish.label,
+    percent: Math.round((state.player.carry.length / Math.max(1, state.player.capacity)) * 100),
+    missing: 0,
+    ready: false,
+    nearReady: false,
+    x: wish.x,
+    y: wish.y,
+    padId: null,
+    kind: 'harvest',
+  };
+}
+
 export function unlockGoal(state: GameState): GoalProgress | null {
+  const pending = pendingDemand(state);
+  if (pending) {
+    return {
+      name: 'Kysyntä',
+      label: `Asiakkaat kyselevät ${PARTITIVE[pending.item]} · ${pending.asked}/${ASKS_TO_OPEN}`,
+      percent: Math.round((pending.asked / ASKS_TO_OPEN) * 100),
+      missing: 0,
+      ready: false,
+      nearReady: false,
+      x: DEMAND_SPOT.x,
+      y: DEMAND_SPOT.y,
+      padId: null,
+      kind: 'other',
+    };
+  }
   const pad = nextPad(state);
   if (!pad) return null;
   const goal = padProgress(state, pad);
   const cost = currentPadCost(pad);
-  const label = goal.ready ? `${pad.label} · valmis avattavaksi` : `${pad.label} · ${cost - goal.missing}/${cost} €`;
+  const item = padDemand(pad);
+  const reason = item ? ` – kysytään ${PARTITIVE[item]}` : '';
+  const label = goal.ready ? `Avaa ${pad.label}${reason}` : `${pad.label}${reason} · ${cost - goal.missing}/${cost} €`;
   return { ...goal, label };
 }
 

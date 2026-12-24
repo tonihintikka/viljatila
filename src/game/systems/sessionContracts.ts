@@ -1,6 +1,7 @@
 import { CASH_PAD, ITEMS } from '../config';
 import type { GameState } from '../state';
 import type { Buyer, ItemId, SavedContract } from '../types';
+import { PARTITIVE, noteServed, reputationLevel } from './demand';
 import { saleMultiplier } from './economy';
 import { burst, spawnFly } from './fx';
 import { GOLDEN_YIELD, clampGoldenGoods } from './goldenCrops';
@@ -10,20 +11,8 @@ import { addCashToPile } from './treasury';
 export type ContractKind = 'deliver' | 'golden';
 
 const GOLDEN_OUTFIT = 6;
+const MAX_ORDERS = 3;
 const ORDER_PRICE_MUL: Record<ContractKind, number> = { deliver: 1.6, golden: 6 };
-
-const PARTITIVE: Record<ItemId, string> = {
-  vehna: 'vehnää',
-  ohra: 'ohraa',
-  maissi: 'maissia',
-  auringonkukka: 'auringonkukkaa',
-  rypsi: 'rypsiä',
-  mansikka: 'mansikkaa',
-  jauho: 'jauhoa',
-  leipa: 'leipää',
-  oljy: 'öljyä',
-  tilajuoma: 'tilajuomaa',
-};
 
 export interface SessionContract {
   id: string;
@@ -60,23 +49,32 @@ export function seedSessionContracts(state: GameState): void {
       .slice(0, 3);
     state.contracts.nextId = state.contracts.slots.length + 1;
   }
-  while (state.contracts.slots.length < 3) fillContractSlot(state);
+  while (state.contracts.slots.length < orderSlots(state)) fillContractSlot(state);
 }
 
 export function updateSessionContracts(state: GameState, dt: number): void {
   state.contracts.readyFlash = Math.max(0, state.contracts.readyFlash - dt);
   clampGoldenGoods(state);
-  for (const slot of state.contracts.slots) {
-    if (slot.progress < slot.needed || state.buyers.some((b) => b.orderId === slot.id)) continue;
-    spawnBuyer(state, 'asiakas');
-    const customer = state.buyers[state.buyers.length - 1];
-    customer.orderId = slot.id;
-    if (slot.kind === 'golden') customer.outfit = GOLDEN_OUTFIT;
-    state.ui.showToast(`${slot.label} valmis – tilaaja tulee maksamaan`);
-    state.audio.unlock();
-    state.contracts.readyFlash = 2.2;
+  for (const buyer of state.buyers) {
+    if (!buyer.orderId || buyer.phase === 'depart') continue;
+    const slot = state.contracts.slots.find((row) => row.id === buyer.orderId);
+    if (slot) buyer.want = { item: slot.item, count: slot.needed, got: slot.progress };
   }
-  while (state.contracts.slots.length < 3) fillContractSlot(state);
+  while (state.contracts.slots.length < orderSlots(state)) fillContractSlot(state);
+  if (state.buyers.some((b) => b.orderId && b.phase === 'arrive')) return;
+  const slot = state.contracts.slots.find((row) => !state.buyers.some((b) => b.orderId === row.id));
+  if (!slot) return;
+  spawnBuyer(state, 'asiakas');
+  const customer = state.buyers[state.buyers.length - 1];
+  customer.orderId = slot.id;
+  customer.dream = undefined;
+  customer.want = { item: slot.item, count: slot.needed, got: slot.progress };
+  if (slot.kind === 'golden') customer.outfit = GOLDEN_OUTFIT;
+}
+
+function orderSlots(state: GameState): number {
+  if (state.prestige.lifetimeRevenue <= 0) return 0;
+  return Math.min(MAX_ORDERS, reputationLevel(state));
 }
 
 export function deliverToOrder(state: GameState, item: ItemId, golden: boolean): SessionContract | null {
@@ -87,6 +85,11 @@ export function deliverToOrder(state: GameState, item: ItemId, golden: boolean):
   if (!slot) return null;
   slot.progress += 1;
   return slot;
+}
+
+export function orderReady(state: GameState, customer: Buyer): boolean {
+  const slot = state.contracts.slots.find((row) => row.id === customer.orderId);
+  return !slot || slot.progress >= slot.needed;
 }
 
 export function serializeContracts(state: GameState): SavedContract[] {
@@ -128,6 +131,7 @@ export function payOrder(state: GameState, customer: Buyer): void {
   const slot = state.contracts.slots[index];
   if (!slot) return;
   customer.item = slot.item;
+  noteServed(state);
   const added = addCashToPile(state, slot.reward);
   const cashX = CASH_PAD.x + CASH_PAD.w / 2;
   const cashY = CASH_PAD.y + CASH_PAD.h / 2;
@@ -137,6 +141,7 @@ export function payOrder(state: GameState, customer: Buyer): void {
   state.floaters.push({ x: customer.x, y: customer.y - 34, text: `Tilaus +${added} €`, life: 1.4, color });
   state.ui.showToast(`${slot.label} · tilaaja maksoi ${added} €`);
   state.audio.celebrate();
+  state.contracts.readyFlash = 2.2;
   state.contracts.slots.splice(index, 1);
   fillContractSlot(state);
 }
@@ -147,7 +152,10 @@ function fillContractSlot(state: GameState): void {
   const options = pool.filter(
     (row) => !slots.some((slot) => (row.kind === 'golden' ? slot.kind === 'golden' : slot.label === orderLabel(row))),
   );
-  const pick = options[Math.floor(Math.random() * options.length)] ?? pool[0];
+  const golden = slots.length > 0 && options.filter((row) => row.kind === 'golden');
+  const starter = reputationLevel(state) === 1 && options.find((row) => row.kind === 'deliver');
+  const choices = golden && golden.length ? golden : starter ? [starter] : options;
+  const pick = choices[Math.floor(Math.random() * choices.length)] ?? pool[0];
   let id = '';
   do id = `c${state.contracts.nextId++}`;
   while (slots.some((slot) => slot.id === id));

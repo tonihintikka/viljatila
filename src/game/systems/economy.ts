@@ -21,6 +21,7 @@ import type { GameState } from '../state';
 import type { Actor, ItemId, Processor } from '../types';
 import { bookRevenueMul, noteProduct, noteSoldGood } from './achievements';
 import { feverValueMul } from './comboFever';
+import { notePlayerService, queueNeeds } from './demand';
 import { noteSale } from './duties';
 import { spawnFly } from './fx';
 import { chainMul } from './prestige';
@@ -47,7 +48,12 @@ function sellToOrder(state: GameState, actor: Pick<Actor, 'x' | 'y' | 'carry'>):
   // A new player's first load sells straight away so the first cash is not held up by an order.
   if (state.prestige.lifetimeRevenue <= 0) return false;
   if (state.rush.active && state.rush.item === item) return false;
-  const order = deliverToOrder(state, item, hasGoldenGood(state, item));
+  const golden = hasGoldenGood(state, item);
+  if (!golden && queueNeeds(state, item)) {
+    state.demand.orderTurn = !state.demand.orderTurn;
+    if (!state.demand.orderTurn) return false;
+  }
+  const order = deliverToOrder(state, item, golden);
   if (!order) return false;
   actor.carry.pop();
   if (order.kind === 'golden') takeGoldenGood(state, item);
@@ -71,11 +77,14 @@ export function updateSell(state: GameState, actor: Pick<Actor, 'x' | 'y' | 'car
     state.sellCd -= dt;
     if (state.sellCd > 0) return;
     state.sellCd = 0.07;
+    notePlayerService(state);
     if (sellToOrder(state, actor)) return;
   }
-  if (state.marketStock.length >= MARKET_STACK_CAP) return;
-  const item = actor.carry.pop();
-  if (!item) return;
+  const full = state.marketStock.length >= MARKET_STACK_CAP;
+  // A full counter still takes the goods a waiting customer asked for.
+  const index = full ? actor.carry.findIndex((held) => queueNeeds(state, held)) : actor.carry.length - 1;
+  if (index < 0) return;
+  const [item] = actor.carry.splice(index, 1);
   state.marketStock.push({ item, age: 0 });
   noteSoldGood(state, item);
   if (fromPlayer) {
@@ -251,8 +260,8 @@ export function updateProcessors(state: GameState, dt: number): void {
   tickProcessor(state.brewery, dt, 1.35);
 }
 
-export function takeShopGood(state: GameState): ItemId | null {
-  for (const item of SHOP_GOODS) {
+export function takeShopGood(state: GameState, wanted?: ItemId): ItemId | null {
+  for (const item of wanted ? [wanted, ...SHOP_GOODS] : SHOP_GOODS) {
     const n = state.shop.stock[item] ?? 0;
     if (n > 0) {
       state.shop.stock[item] = n - 1;
@@ -260,6 +269,11 @@ export function takeShopGood(state: GameState): ItemId | null {
     }
   }
   return null;
+}
+
+export function pickShopWish(state: GameState): ItemId | undefined {
+  const stocked = SHOP_GOODS.filter((item) => (state.shop.stock[item] ?? 0) > 0);
+  return stocked[Math.floor(Math.random() * stocked.length)];
 }
 
 export function shopStockCount(state: GameState): number {

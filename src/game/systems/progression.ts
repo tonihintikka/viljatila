@@ -17,6 +17,7 @@ import { dist } from '../math';
 import type { GameState } from '../state';
 import type { BuildingId, LicenseId, UnlockPad, UpgradeId } from '../types';
 import { noteMachine } from './achievements';
+import { padDemand } from './demand';
 import { syncForemanFromPads } from './foreman';
 import { burst, spawnFly } from './fx';
 import { scanPrestigeStars } from './prestige';
@@ -96,7 +97,7 @@ export function padGateMet(harvestLevel: number, pad: UnlockPad): boolean {
 }
 
 export function padShown(pads: UnlockPad[], pad: UnlockPad): boolean {
-  if (pad.kind === 'kassalahetti') return false;
+  if (pad.kind === 'kassalahetti' || pad.demandLocked) return false;
   if (pad.repeatable) {
     if (pad.level >= pad.maxLevel) return false;
   } else if (pad.unlocked) {
@@ -319,7 +320,8 @@ export function farmLevel(state: GameState): number {
 export function nextPad(state: GameState): UnlockPad | null {
   const open = state.pads.filter((p) => padActive(state, p));
   if (!open.length) return null;
-  open.sort((a, b) => a.remaining - b.remaining);
+  const rank = (p: UnlockPad) => p.remaining * (padDemand(p) ? 0.5 : 1);
+  open.sort((a, b) => rank(a) - rank(b));
   return open.find((p) => p.remaining <= spendableCash(state) + state.cashPile + 8) ?? open[0];
 }
 
