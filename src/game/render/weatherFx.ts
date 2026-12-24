@@ -1,9 +1,12 @@
 import * as THREE from 'three';
 import { WORLD, WORLD_SCALE, wx, wz } from '../config';
-import type { SceneRig } from './scene';
+import type { Look, SceneRig } from './scene';
 import type { RenderState } from './types';
 
 const RAIN_COUNT = 90;
+
+const SUNNY: Look = { sky: 0xffe6a8, hemiSky: 0xfff3d4, hemiGround: 0xb4bc78, hemi: 2, sun: 0xffe6a0, sunIntensity: 3 };
+const RAINY: Look = { sky: 0xa9c4c8, hemiSky: 0xd4e2e8, hemiGround: 0x8aa08a, hemi: 1.9, sun: 0xdce6ea, sunIntensity: 1.3 };
 
 export class WeatherFxView {
   private rain: THREE.Points;
@@ -20,8 +23,8 @@ export class WeatherFxView {
     this.rain = new THREE.Points(
       geo,
       new THREE.PointsMaterial({
-        color: 0xb9dcff,
-        size: 0.12,
+        color: 0xe4f3ff,
+        size: 0.17,
         transparent: true,
         opacity: 0.72,
         depthWrite: false,
@@ -39,27 +42,8 @@ export class WeatherFxView {
   }
 
   private applySky(state: RenderState, sceneRig: SceneRig): void {
-    const kind = state.weatherKind;
-    if (kind === 'sun') {
-      sceneRig.sun.color.setHex(0xffe08a);
-      sceneRig.sun.intensity = 1.72;
-      sceneRig.hemi.color.setHex(0xffe7b0);
-      sceneRig.hemi.intensity = 1.12;
-      sceneRig.renderer.setClearColor(0xf6d27a, 1);
-      if (sceneRig.scene.fog instanceof THREE.Fog) sceneRig.scene.fog.color.setHex(0xf6d27a);
-      sceneRig.scene.background = new THREE.Color(0xf6d27a);
-      return;
-    }
-    if (kind === 'rain') {
-      sceneRig.sun.color.setHex(0xc5d4c8);
-      sceneRig.sun.intensity = 0.92;
-      sceneRig.hemi.color.setHex(0xb7cfc0);
-      sceneRig.hemi.intensity = 0.88;
-      sceneRig.renderer.setClearColor(0x8eae96, 1);
-      if (sceneRig.scene.fog instanceof THREE.Fog) sceneRig.scene.fog.color.setHex(0x8eae96);
-      sceneRig.scene.background = new THREE.Color(0x8eae96);
-      return;
-    }
+    if (state.weatherKind === 'sun') return sceneRig.applyLook(SUNNY);
+    if (state.weatherKind === 'rain') return sceneRig.applyLook(RAINY);
     sceneRig.applyEstateTheme(state.estateTheme);
   }
 

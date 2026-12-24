@@ -59,7 +59,16 @@ export function walk(rig: THREE.Object3D, motion: Motion, dt: number, armSwing =
   setPitch(rig, 'rightLeg', -swing);
   setPitch(rig, 'leftArm', -swing * armSwing);
   setPitch(rig, 'rightArm', swing * armSwing);
+  blink(rig, dt);
   return swing;
+}
+
+function blink(rig: THREE.Object3D, dt: number): void {
+  const eyes = rig.getObjectByName('eyes');
+  if (!eyes) return;
+  const wait = ((eyes.userData.wait as number | undefined) ?? 1 + Math.random() * 3) - dt;
+  eyes.userData.wait = wait < -0.12 ? 2 + Math.random() * 3 : wait;
+  eyes.scale.y = wait < 0 ? 0.12 : 1;
 }
 
 export function rollWheels(rig: THREE.Object3D, motion: Motion, dt: number): void {

@@ -23,7 +23,6 @@ import {
   OIL_IN,
   OIL_OUT,
   OILPRESS,
-  ROAD,
   SELL_ZONE,
   SHOP,
   SHOP_IN,
@@ -33,6 +32,7 @@ import {
   WORKSHOP_PAD,
   WORLD,
   WORLD_SCALE,
+  createPads,
   wx,
   wz,
 } from '../config';
@@ -46,7 +46,6 @@ import {
   makeDropItem,
   makeExportTerminal,
   makeFarmShop,
-  makeFencePost,
   makeMarketStall,
   makeMill,
   makeOffice,
@@ -61,11 +60,16 @@ import {
   setBuildingLevelVisual,
   updateLodLabel,
 } from '../models';
+import { bake } from '../modelBake';
 import { cropGeometryFor, growingGeometryFor, stubbleGeometry } from './cropMeshes';
-import { disposeRig, makeStationLabel, setGhost } from './gfx';
+import { disposeRig, makeStationLabel, setGhost, tint } from './gfx';
+import { fencePosts, layPaths, plantMeadow, slab } from './ground';
 import type { SceneRig } from './scene';
+import { groundMaterial, plantMaterial } from './shading';
 import type { ItemId } from '../types';
 import type { RenderState } from './types';
+
+const SOIL_WARMTH = new THREE.Color(0xa9744a);
 
 export class WorldView {
   readonly millRig: THREE.Group;
@@ -125,9 +129,7 @@ export class WorldView {
   private knownUnlocks = new Set<string>();
   private popScale = new Map<string, number>();
   private soilMats = new Map<string, THREE.MeshLambertMaterial>();
-  private ripeMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  private growingMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
-  private stubbleMat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true });
+  private cropMat = plantMaterial(0.1);
   private lodLabels: {
     sprite: THREE.Sprite;
     icon: string;
@@ -256,7 +258,7 @@ export class WorldView {
               ? state.landExport
               : state.oilUnlocked || state.brewUnlocked;
       plot.visible = true;
-      plot.material = open ? MAT.dirt : MAT.grassDark;
+      plot.material = open ? MAT.grass : MAT.grassDark;
     }
     this.millRig.visible = true;
     this.bakeryRig.visible = true;
@@ -435,41 +437,10 @@ export class WorldView {
     ground.receiveShadow = true;
     scene.add(ground);
 
-    const pathMat = MAT.dirt;
-    const paths: [number, number, number, number][] = [
-      [ROAD.x, ROAD.y, ROAD.w, ROAD.h],
-      [860, 400, 180, 860],
-      [430, 500, 980, 70],
-      [500, 860, 980, 54],
-      [860, 1140, 180, 140],
-      [80, 640, 520, 54],
-      [300, 640, 54, 520],
-      [1680, 500, 54, 620],
-      [1680, 700, 420, 54],
-      [1980, 418, 54, 200],
-      [860, 1460, 180, 180],
-      [700, 1500, 760, 54],
-      [2100, 760, 54, 320],
-    ];
-    const edgeMat = MAT.pathEdge;
-    for (const [x, y, w, h] of paths) {
-      const edge = new THREE.Mesh(new THREE.BoxGeometry((w + 10) * WORLD_SCALE, 0.03, (h + 10) * WORLD_SCALE), edgeMat);
-      edge.position.set(wx(x + w / 2), 0.012, wz(y + h / 2));
-      edge.receiveShadow = true;
-      scene.add(edge);
-      const mesh = new THREE.Mesh(new THREE.BoxGeometry(w * WORLD_SCALE, 0.04, h * WORLD_SCALE), pathMat);
-      mesh.position.set(wx(x + w / 2), 0.02, wz(y + h / 2));
-      mesh.receiveShadow = true;
-      scene.add(mesh);
-    }
+    layPaths(scene);
 
     for (const zone of LAND_ZONES) {
-      const plot = new THREE.Mesh(
-        new THREE.BoxGeometry(zone.w * WORLD_SCALE, 0.03, zone.h * WORLD_SCALE),
-        MAT.grassDark,
-      );
-      plot.position.set(wx(zone.x + zone.w / 2), 0.015, wz(zone.y + zone.h / 2));
-      plot.receiveShadow = true;
+      const plot = slab([zone.x, zone.y, zone.w, zone.h], 0.012, MAT.grassDark, 2);
       scene.add(plot);
       this.landPlots.set(zone.id, plot);
     }
@@ -485,12 +456,15 @@ export class WorldView {
       if (x > 680 && x < 1460 && y > 1520 && y < 1840) continue;
       spots.push([x, y, i % 5 === 0 ? 'rock' : i % 3 === 0 ? 'bush' : 'tree']);
     }
+    const chunks = Array.from({ length: 4 }, () => new THREE.Group());
     spots.forEach(([x, y, kind], i) => {
       const obj = kind === 'tree' ? makeTree(i) : kind === 'bush' ? makeBush() : makeRock();
       obj.position.set(wx(x), 0, wz(y));
       obj.rotation.y = i * 0.7;
-      this.decorGroup.add(obj);
+      chunks[(x > WORLD.w / 2 ? 1 : 0) + (y > WORLD.h / 2 ? 2 : 0)].add(obj);
     });
+    chunks.forEach((chunk) => this.decorGroup.add(bake(chunk)));
+    plantMeadow(this.decorGroup, createPads());
   }
 
   private placeBuildings(scene: THREE.Scene): void {
@@ -572,42 +546,30 @@ export class WorldView {
 
     const stubbleGeo = stubbleGeometry();
     for (const def of FIELD_DEFS) {
-      const soil = new THREE.MeshLambertMaterial({ color: CROPS[def.crop].soil, flatShading: true });
+      const soil = groundMaterial(tint.setHex(CROPS[def.crop].soil).lerp(SOIL_WARMTH, 0.4).getHex(), 0.24, 0.24);
       this.soilMats.set(def.id, soil);
-      const plot = new THREE.Mesh(
-        new THREE.BoxGeometry(def.w * WORLD_SCALE, 0.06, def.h * WORLD_SCALE),
-        def.startUnlocked ? soil : MAT.grassDark,
-      );
-      plot.position.set(wx(def.x + def.w / 2), 0.03, wz(def.y + def.h / 2));
-      plot.receiveShadow = true;
-      scene.add(plot);
+      const plot = slab([def.x, def.y, def.w, def.h], 0.05, def.startUnlocked ? soil : MAT.grassDark, 0.6);
+      scene.add(plot, fencePosts(def.x, def.y, def.w, def.h));
       this.fieldPlots.set(def.id, plot);
-      this.addFieldFence(scene, def.x, def.y, def.w, def.h);
       if (def.crop === 'mansikka') this.addBerryRows(scene, def.x, def.y, def.w, def.h);
 
-      const crops = new THREE.InstancedMesh(cropGeometryFor(def.crop), this.ripeMat, 180);
-      crops.castShadow = true;
-      crops.receiveShadow = true;
-      crops.frustumCulled = false;
-      crops.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      crops.count = 0;
-      scene.add(crops);
-      this.cropMeshes.set(def.id, crops);
-
-      const growing = new THREE.InstancedMesh(growingGeometryFor(def.crop), this.growingMat, 180);
-      growing.castShadow = true;
-      growing.frustumCulled = false;
-      growing.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      growing.count = 0;
-      scene.add(growing);
+      const bounds = new THREE.Sphere(
+        new THREE.Vector3(wx(def.x + def.w / 2), 0.8, wz(def.y + def.h / 2)),
+        (Math.hypot(def.w, def.h) / 2) * WORLD_SCALE + 1.5,
+      );
+      const addPlants = (geometry: THREE.BufferGeometry, material: THREE.Material): THREE.InstancedMesh => {
+        const plants = new THREE.InstancedMesh(geometry, material, 180);
+        plants.receiveShadow = true;
+        plants.boundingSphere = bounds;
+        plants.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+        plants.count = 0;
+        scene.add(plants);
+        return plants;
+      };
+      this.cropMeshes.set(def.id, addPlants(cropGeometryFor(def.crop), this.cropMat));
+      const growing = addPlants(growingGeometryFor(def.crop), this.cropMat);
       this.growingMeshes.set(def.id, growing);
-
-      const stubble = new THREE.InstancedMesh(stubbleGeo, this.stubbleMat, 180);
-      stubble.frustumCulled = false;
-      stubble.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
-      stubble.count = 0;
-      scene.add(stubble);
-      this.stubbleMeshes.set(def.id, stubble);
+      this.stubbleMeshes.set(def.id, addPlants(stubbleGeo, this.cropMat));
       this.sproutMeshes.set(def.id, growing);
     }
   }
@@ -662,37 +624,20 @@ export class WorldView {
   }
 
   private addContactShadow(scene: THREE.Scene, x: number, y: number, w: number, d: number): void {
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(1, 16), MAT.contact);
+    const shadow = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), MAT.contact);
     shadow.rotation.x = -Math.PI / 2;
-    shadow.scale.set(w * 0.5, d * 0.5, 1);
-    shadow.position.set(wx(x), 0.025, wz(y));
+    shadow.scale.set(w * 1.75, d * 1.75, 1);
+    shadow.position.set(wx(x), 0.045, wz(y));
     scene.add(shadow);
   }
 
   private addBerryRows(scene: THREE.Scene, x: number, y: number, w: number, h: number): void {
     for (let gy = y + 28; gy < y + h - 16; gy += 28) {
-      const ridge = new THREE.Mesh(
-        new THREE.BoxGeometry((w - 24) * WORLD_SCALE, 0.08, 0.42),
-        new THREE.MeshLambertMaterial({ color: 0x2a180e, flatShading: true }),
-      );
-      ridge.position.set(wx(x + w / 2), 0.08, wz(gy));
+      const ridge = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, (w - 40) * WORLD_SCALE, 4, 10), MAT.dirtDark);
+      ridge.rotation.z = Math.PI / 2;
+      ridge.position.set(wx(x + w / 2), -0.06, wz(gy));
       ridge.receiveShadow = true;
       scene.add(ridge);
-    }
-  }
-
-  private addFieldFence(scene: THREE.Scene, x: number, y: number, w: number, h: number): void {
-    const posts: [number, number][] = [];
-    for (let px = x - 12; px <= x + w + 12; px += 28) {
-      posts.push([px, y - 12], [px, y + h + 12]);
-    }
-    for (let py = y; py <= y + h; py += 28) {
-      posts.push([x - 12, py], [x + w + 12, py]);
-    }
-    for (const [px, py] of posts) {
-      const post = makeFencePost();
-      post.position.set(wx(px), 0, wz(py));
-      scene.add(post);
     }
   }
 

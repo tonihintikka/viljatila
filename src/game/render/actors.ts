@@ -32,7 +32,6 @@ export class ActorView {
 
   constructor(scene: THREE.Scene) {
     this.playerRig = makeCharacter('johtaja', 0);
-    this.playerRig.scale.setScalar(1.12);
     scene.add(this.playerRig);
 
     this.cashPileMesh = new THREE.InstancedMesh(cashGeometry(), MAT.cash, 64);
@@ -222,9 +221,9 @@ export class ActorView {
     if (current) this.playerRig.remove(current);
     this.playerRig.add(makeBackpack(n));
     const stack = this.playerRig.getObjectByName('stack');
-    if (stack) stack.position.set(0, 1.18 + tier * 0.08, -0.42 - tier * 0.04);
+    if (stack) stack.position.set(0, 1.14 + tier * 0.08, -0.58 - tier * 0.03);
     const cashStack = this.playerRig.getObjectByName('cashStack');
-    if (cashStack) cashStack.position.set(0.5, 1.08 + tier * 0.04, -0.22 - tier * 0.03);
+    if (cashStack) cashStack.position.set(0.56, 1.08 + tier * 0.04, -0.22 - tier * 0.03);
   }
 
   private placeActor(
@@ -260,9 +259,11 @@ export class ActorView {
       orbit.visible = spinning;
       if (spinning) {
         const speed = harvestLevel >= 5 ? 12 : harvestLevel >= 3 ? 10 : 6.5;
-        orbit.rotation.y = time * speed;
+        const full = actor.carry.length >= actor.capacity;
+        orbit.rotation.y = (orbit.rotation.y + dt * (full ? 1.2 : speed)) % (Math.PI * 2);
+        orbit.position.y = damp(orbit.position.y, full ? 0.8 : -0.12, 10, dt);
         const trail = orbit.getObjectByName('slashTrail');
-        if (trail) trail.visible = actor.swing > 0 || actor.harvestCd > 0;
+        if (trail) trail.visible = !full && (actor.swing > 0 || actor.harvestCd > 0);
       }
     }
 
