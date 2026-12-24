@@ -26,6 +26,7 @@ export interface RenderState {
   machines: Machine[];
   buyers: Buyer[];
   marketStock: number;
+  reputation: number;
   marketGoods: ItemId[];
   shopGoods: ItemId[];
   exportGoods: ItemId[];

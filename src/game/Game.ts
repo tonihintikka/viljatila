@@ -69,7 +69,8 @@ import {
   weatherHud,
 } from './systems/weatherAndCrates';
 import { restoreSession, serializeSession } from './systems/session';
-import { spawnBuyer, updateMarket } from './systems/market';
+import { demandFromSave, pickWish, reputationLevel, seedDemand, serializeDemand, updateDemand } from './systems/demand';
+import { goodsInHand, spawnBuyer, updateMarket } from './systems/market';
 import { productFlows } from './systems/chains';
 import { cameraRelativeMove, moveActor } from './systems/movement';
 import {
@@ -174,6 +175,7 @@ export class Game {
       nextBuyerId: 1,
       persistEnabled: true,
       rush: emptyRush(),
+      demand: demandFromSave(save.demand, save.lifetimeRevenue ?? 0),
       duties: [],
       audio,
       ui: this.ui,
@@ -186,6 +188,7 @@ export class Game {
     buildFields(this.state);
     createWorldPads(this.state);
     applyPadSave(this.state);
+    seedDemand(this.state);
     restoreSession(this.state, session);
     seedSessionContracts(this.state);
     scanPrestigeStars(this.state);
@@ -330,6 +333,7 @@ export class Game {
     updateWorkers(state, dt);
     updateMachines(state, dt);
     updateProcessors(state, dt);
+    updateDemand(state, dt);
     updateMarket(state, dt);
     updateExport(state, dt);
     updateDuties(state, dt);
@@ -363,7 +367,7 @@ export class Game {
       rushActive: state.rush.active,
       rushRemaining: state.rush.active ? state.rush.remaining : 0,
       goalLabel: goal.label,
-      goalTask: goal.padId === task.padId ? '' : task.label,
+      goalTask: goal.padId && goal.padId === task.padId ? '' : task.label,
       goalPercent: goal.percent,
       goalNearReady: goal.nearReady,
       goalReady: goal.ready,
@@ -464,7 +468,7 @@ export class Game {
       stars: state.stars,
       player: { x: state.player.x, y: state.player.y },
       carry: [...state.player.carry],
-      marketStock: state.marketStock.map((good) => good.item),
+      marketStock: [...state.marketStock.map((good) => good.item), ...goodsInHand(state)],
       goldenFields: serializeGoldenFields(state),
       rushStreak: state.vipEvents.rushStreak,
       contracts: serializeContracts(state),
@@ -476,6 +480,7 @@ export class Game {
       starBase: state.prestige.starBase,
       foremanLevel: state.foreman.level,
       session: serializeSession(state),
+      demand: serializeDemand(state),
     };
     writeSave(state.save);
   }
@@ -506,6 +511,7 @@ export class Game {
       flows: productFlows(state),
       buyers: state.buyers,
       marketStock: state.marketStock.length,
+      reputation: reputationLevel(state),
       marketGoods: state.marketStock.map((good) => good.item),
       capacityLevel: state.save.upgrades.capacity,
       millUnlocked: state.mill.unlocked,
@@ -598,7 +604,10 @@ export class Game {
           minHarvest: p.minHarvest ?? 0,
         })),
         fields: state.fields.map((f) => ({ id: f.id, unlocked: f.unlocked })),
-        buyers: state.buyers.map((b) => ({ id: b.id, kind: b.kind, phase: b.phase, x: b.x, y: b.y, rush: Boolean(b.rush) })),
+        buyers: state.buyers.map((b) => ({ id: b.id, kind: b.kind, phase: b.phase, x: b.x, y: b.y, rush: Boolean(b.rush), want: b.want ? { ...b.want } : null, dream: b.dream ?? null, order: b.orderId ?? null, patience: b.patience ?? 0 })),
+        demand: { asked: { ...state.demand.asked }, served: state.demand.served, reputation: reputationLevel(state) },
+        marketGoods: state.marketStock.map((good) => good.item),
+        unlockGoal: unlockGoal(state)?.label ?? '',
         workers: state.workers.map((w) => ({
           id: w.id,
           kind: w.kind,
@@ -681,6 +690,7 @@ export class Game {
       },
       spawnBuyer: (kind: BuyerKind) => {
         spawnBuyer(state, kind);
+        if (kind === 'asiakas') state.buyers[state.buyers.length - 1].want = pickWish(state, 10);
       },
       hireCashCourier: () => {
         state.save.tutorialDone = true;

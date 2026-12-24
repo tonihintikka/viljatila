@@ -52,11 +52,12 @@ export class SessionContractsUi {
     if (key === this.lastKey) return;
     this.lastKey = key;
     this.list.innerHTML = '';
+    if (!slots.length) this.list.textContent = 'Ensimmäinen tilaaja tulee, kun olet palvellut asiakkaan.';
     for (const slot of slots) {
       const row = document.createElement('div');
       row.className = slot.golden ? 'contract-row golden' : 'contract-row';
       const pct = slot.needed > 0 ? Math.round((slot.progress / slot.needed) * 100) : 0;
-      row.innerHTML = `<strong>${slot.label}</strong><span>${slot.progress >= slot.needed ? 'Tilaaja tulossa' : `${slot.progress}/${slot.needed}`} · ${slot.reward} €</span><div class="contract-track"><div style="width:${pct}%"></div></div>`;
+      row.innerHTML = `<strong>${slot.label}</strong><span>${slot.progress >= slot.needed ? 'Valmis' : `${slot.progress}/${slot.needed}`} · ${slot.reward} €</span><div class="contract-track"><div style="width:${pct}%"></div></div>`;
       this.list.appendChild(row);
     }
   }

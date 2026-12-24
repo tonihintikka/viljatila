@@ -4,6 +4,7 @@ import { dist } from '../math';
 import type { GameState } from '../state';
 import type { ItemId } from '../types';
 import { noteRushStreak } from './achievements';
+import { extrasReady } from './demand';
 import { itemValue } from './economy';
 import { burst, spawnFly } from './fx';
 import { addCashToPile } from './treasury';
@@ -117,15 +118,7 @@ export function noteRushFailed(state: GameState): void {
 }
 
 export function vipReady(state: GameState): boolean {
-  return (
-    state.mill.unlocked ||
-    state.bakery.unlocked ||
-    state.oilPress.unlocked ||
-    state.brewery.unlocked ||
-    state.shop.unlocked ||
-    state.marketStock.length > 0 ||
-    state.save.tutorialDone
-  );
+  return extrasReady(state);
 }
 
 export function vipProductPool(state: GameState): ItemId[] {

@@ -18,7 +18,7 @@ import type { DutyMarker, ItemId, Worker } from '../types';
 import { addCashToPile, cashPileFull, cashPileNearlyFull, cashPileRatio } from './treasury';
 import { burst, spawnFly } from './fx';
 import { spawnBuyer } from './market';
-import { farmLevel } from './progression';
+import { extrasReady } from './demand';
 import { noteRushCompleted, noteRushFailed, rushHudLabel } from './vipEvents';
 
 const WAKE_RADIUS = 46;
@@ -116,7 +116,7 @@ function updateMachineService(state: GameState, dt: number): void {
 }
 
 function rushReady(state: GameState): boolean {
-  return state.save.tutorialDone || farmLevel(state) >= 2 || state.cashPile > 0 || state.carriedCash > 0 || state.coins > 0;
+  return extrasReady(state);
 }
 
 function updateRushOrder(state: GameState, dt: number): void {

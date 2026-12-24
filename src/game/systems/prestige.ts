@@ -130,6 +130,7 @@ export function buildPrestigeSave(state: GameState) {
   next.starFlags = withoutBuildingStars(state.prestige.starFlags);
   next.starBase = Math.floor(state.stars);
   next.goldenHarvested = state.golden.harvested;
+  next.demand = { asked: {}, served: state.demand.served };
   return next;
 }
 

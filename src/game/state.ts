@@ -21,6 +21,7 @@ import type {
   UnlockPad,
   Worker,
 } from './types';
+import type { DemandState } from './systems/demand';
 import type { ComboFeverState } from './systems/comboFever';
 import type { GoldenCropState } from './systems/goldenCrops';
 import type { SessionContractsState } from './systems/sessionContracts';
@@ -82,6 +83,7 @@ export interface GameState {
   nextBuyerId: number;
   persistEnabled: boolean;
   rush: RushOrder;
+  demand: DemandState;
   duties: DutyMarker[];
   audio: GameAudio;
   ui: GameUI;

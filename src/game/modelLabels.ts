@@ -6,6 +6,10 @@ export function setLabelZoom(zoom: number): void {
   labelZoom = zoom;
 }
 
+export function getLabelZoom(): number {
+  return labelZoom;
+}
+
 function scaleLabel(sprite: THREE.Sprite, x: number, y: number): void {
   sprite.userData.baseX = x;
   sprite.userData.baseY = y;
